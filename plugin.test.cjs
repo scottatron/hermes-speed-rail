@@ -21,12 +21,25 @@ const session = (id, activity) => ({ id, last_active: activity });
 test('renders distinct state icons with readable labels', () => {
   const element = (type, props) => ({ type, props });
   const { StateBadge } = loadPlugin({}, { jsx: element, jsxs: element });
-  for (const [status, icon] of [['Working', '▶'], ['Needs you', '!'], ['Stale', '↻'], ['Live status unavailable', '?'], ['', '·']]) {
+  for (const [status, icon] of [['Working', '▶'], ['Needs input', '!'], ['Stale', '↻'], ['Live status unavailable', '?'], ['', '·']]) {
     const badge = StateBadge({ status });
     assert.equal(badge.props.children[0].props.children, icon);
     assert.equal(badge.props.children[0].props['aria-hidden'], true);
     assert.equal(badge.props.children[1], status || 'No live activity');
   }
+});
+
+test('unread and needs input can coexist without guessing unread status', () => {
+  const { timeline } = loadPlugin();
+  const rows = timeline([
+    { route: route('east'), stored: [{ id: 'both', unread: true }, { id: 'unknown' }], live: [{ session_key: 'both', status: 'waiting' }] },
+    { route: route('west'), stored: [{ id: 'old', unread: true }], stale: true },
+  ]);
+  const byId = Object.fromEntries(rows.map(row => [row.id, row]));
+  assert.equal(byId.both.status, 'Needs input');
+  assert.equal(byId.both.unread, true);
+  assert.equal(byId.unknown.unread, false);
+  assert.equal(byId.old.unread, false);
 });
 
 test('merges gateway histories into one newest-first timeline', () => {
@@ -58,7 +71,7 @@ test('keeps the same session ID distinct across gateways', () => {
     { route: route('west'), stored: [session('shared', 1700000001)], live: [{ session_key: 'shared', status: 'working' }] },
   ]);
   assert.deepEqual(Array.from(rows, row => [row.id, row.route.connectionId, row.status]), [
-    ['shared', 'west', 'Working'], ['shared', 'east', 'Needs you'],
+    ['shared', 'west', 'Working'], ['shared', 'east', 'Needs input'],
   ]);
   assert.notEqual(rows[0].key, rows[1].key);
 });

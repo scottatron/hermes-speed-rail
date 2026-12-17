@@ -20,9 +20,10 @@ export function timeline(sources) {
       const key = JSON.stringify([route.connectionId || 'local', route.profile, s.id]);
       const activity = Math.max(stamp(s.last_active), stamp(s.last_activity_at), stamp(s.started_at));
       const state = active.get(s.id);
-      const status = stale ? 'Stale' : state === 'waiting' ? 'Needs you' : state === 'working' || state === 'starting' ? 'Working' : !live ? 'Live status unavailable' : '';
+      const status = stale ? 'Stale' : state === 'waiting' ? 'Needs input' : state === 'working' || state === 'starting' ? 'Working' : !live ? 'Live status unavailable' : '';
+      const unread = !stale && s.unread === true;
       const folder = s.git_repo_root || s.cwd || '';
-      const row = { key, id: s.id, route, activity, status, folder, title: s.title || s.preview || 'Untitled session', description: s.last_activity_description || '', project: s.project_name || folder.split(/[\\/]/).filter(Boolean).at(-1) || 'No project' };
+      const row = { key, id: s.id, route, activity, status, unread, folder, title: s.title || s.preview || 'Untitled session', description: s.last_activity_description || '', project: s.project_name || folder.split(/[\\/]/).filter(Boolean).at(-1) || 'No project' };
       if (!rows.has(key) || rows.get(key).activity < activity) rows.set(key, row);
     }
   }
@@ -55,7 +56,8 @@ export async function load(previous = []) {
 const muted = { color: 'var(--ui-text-secondary)' };
 const STATE_BADGES = {
   'Working': { icon: '▶', color: 'var(--ui-success, var(--ui-accent))' },
-  'Needs you': { icon: '!', color: 'var(--ui-warning, var(--ui-accent))' },
+  'Needs input': { icon: '!', color: 'var(--ui-warning, var(--ui-accent))' },
+  'Unread': { icon: '●', color: 'var(--ui-accent)' },
   'Stale': { icon: '↻', color: 'var(--ui-orange, var(--ui-text-secondary))' },
   'Live status unavailable': { icon: '?', color: 'var(--ui-text-secondary)' },
 };
@@ -94,6 +96,7 @@ function Rail() {
       jsxs('span', { style: { ...muted, flexShrink: 0, textAlign: 'right', fontSize: 12 }, children: [
         row.activity ? jsx('time', { dateTime: new Date(row.activity).toISOString(), children: time(row.activity) }) : 'Time unknown',
         jsx('span', { style: { display: 'block' }, children: jsx(StateBadge, { status: row.status }) }),
+        row.unread && jsx('span', { style: { display: 'block' }, children: jsx(StateBadge, { status: 'Unread' }) }),
       ] }),
     ] }) }, row.key)) }),
   ] });
