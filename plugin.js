@@ -79,7 +79,7 @@ function Rail() {
   const q = useQuery({ queryKey: KEY, queryFn: () => load(queryClient.getQueryData(KEY)?.sources), refetchInterval: 15000, retry: false });
   const rows = q.data?.rows || [];
   const down = q.data?.sources.filter(s => s.stale).map(s => `${s.route.profile} · ${gateway(s.route)}`) || [];
-  return jsxs('section', { style: { height: '100%', overflowY: 'auto', padding: '16px 22px' }, children: [
+  return jsx('div', { style: { height: '100%', overflowY: 'auto' }, children: jsxs('section', { style: { width: '100%', maxWidth: '960px', marginInline: 'auto', boxSizing: 'border-box', padding: '16px 22px' }, children: [
     jsxs('header', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }, children: [
       jsxs('div', { children: [jsx('h1', { style: { fontSize: 20, fontWeight: 600 }, children: 'Rail' }), jsx('p', { style: muted, children: 'Session activity · newest first' })] }),
       jsx('button', { type: 'button', disabled: q.isFetching, onClick: () => q.refetch(), children: q.isFetching ? 'Refreshing…' : 'Refresh' }),
@@ -99,7 +99,7 @@ function Rail() {
         row.unread && jsx('span', { style: { display: 'block' }, children: jsx(StateBadge, { status: 'Unread' }) }),
       ] }),
     ] }) }, row.key)) }),
-  ] });
+  ] }) });
 }
 export default {
   id: 'rail', name: 'Rail', description: 'A flat, live timeline of sessions across profiles and gateways.',
