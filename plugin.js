@@ -1,0 +1,96 @@
+import { jsx, jsxs } from 'react/jsx-runtime';
+import { host, useQuery, queryClient, ROUTES_AREA, SIDEBAR_NAV_AREA, PALETTE_AREA } from '@hermes/plugin-sdk';
+
+// Routing pattern informed by the MIT-licensed Hermes Session Inbox.
+const PATH = '/rail';
+const KEY = ['rail', 'timeline'];
+const LIMIT = 75;
+const stamp = v => {
+  if (!v) return 0;
+  const n = Number(v);
+  return Number.isFinite(n) ? (n < 1e12 ? n * 1000 : n) : Date.parse(v) || 0;
+};
+const gateway = r => r.mode === 'local' ? 'Local' : r.connectionId || 'Local';
+export function timeline(sources) {
+  const rows = new Map();
+  for (const { route, stored, live } of sources) {
+    const active = new Map((live || []).map(s => [s.session_key || s.id, s.status]));
+    for (const s of stored || []) {
+      if (!s.id || s.archived) continue;
+      const key = JSON.stringify([route.connectionId || 'local', route.profile, s.id]);
+      const activity = Math.max(stamp(s.last_active), stamp(s.last_activity_at), stamp(s.started_at));
+      const state = active.get(s.id);
+      const status = state === 'waiting' ? 'Needs you' : state === 'working' || state === 'starting' ? 'Working' : !live ? 'Live status unavailable' : '';
+      const folder = s.git_repo_root || s.cwd || '';
+      const row = { key, id: s.id, route, activity, status, folder, title: s.title || s.preview || 'Untitled session', description: s.last_activity_description || '', project: s.project_name || folder.split(/[\\/]/).filter(Boolean).at(-1) || 'No project' };
+      if (!rows.has(key) || rows.get(key).activity < activity) rows.set(key, row);
+    }
+  }
+  return [...rows.values()].sort((a, b) => b.activity - a.activity || a.key.localeCompare(b.key));
+}
+const sessions = x => { if (!Array.isArray(x?.sessions)) throw Error('Session list unavailable'); return x.sessions; };
+export async function load() {
+  const routes = await host.profileRoutes();
+  const sources = [];
+  // Limit fan-out on installations with many profiles.
+  for (let i = 0; i < routes.length; i += 4) {
+    sources.push(...await Promise.all(routes.slice(i, i + 4).map(async route => {
+      const profile = route.targetProfile || route.profile;
+      const [stored, live] = await Promise.allSettled([
+        Promise.resolve().then(() => host.listPersistedSessions(route, { profile, limit: LIMIT })).then(sessions),
+        Promise.resolve().then(() => host.requestProfile(route, 'session.active_list', { profile }, 8000)).then(sessions),
+      ]);
+      return { route, stored: stored.value, live: live.value };
+    })));
+  }
+  return { sources, rows: timeline(sources) };
+}
+const muted = { color: 'var(--ui-text-secondary)' };
+const rowStyle = { display: 'flex', width: '100%', gap: 18, justifyContent: 'space-between', textAlign: 'left', padding: '10px 4px', borderBottom: '1px solid var(--ui-stroke-secondary)', cursor: 'pointer' };
+const time = ms => new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' });
+function open(row) {
+  Promise.resolve().then(() => host.openSession(row.id, { profile: row.route.targetProfile || row.route.profile, route: row.route }))
+    .catch(error => host.notify({ kind: 'error', message: `Rail: ${error.message || error}` }));
+}
+function Rail() {
+  const q = useQuery({ queryKey: KEY, queryFn: load, refetchInterval: 15000, retry: false });
+  const rows = q.data?.rows || [];
+  const down = q.data?.sources.filter(s => !s.stored).map(s => `${s.route.profile} · ${gateway(s.route)}`) || [];
+  return jsxs('section', { style: { height: '100%', overflowY: 'auto', padding: '16px 22px' }, children: [
+    jsxs('header', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }, children: [
+      jsxs('div', { children: [jsx('h1', { style: { fontSize: 20, fontWeight: 600 }, children: 'Rail' }), jsx('p', { style: muted, children: 'Session activity · newest first' })] }),
+      jsx('button', { type: 'button', disabled: q.isFetching, onClick: () => q.refetch(), children: q.isFetching ? 'Refreshing…' : 'Refresh' }),
+    ] }),
+    q.isError && jsx('p', { role: 'status', style: muted, children: q.data ? 'Refresh failed; showing the previous snapshot.' : 'Could not load gateway connections.' }),
+    down.length > 0 && jsx('p', { role: 'status', style: muted, children: `Unavailable: ${down.join(', ')}` }),
+    !rows.length && !q.isPending && !q.isError && jsx('p', { style: muted, children: 'No recent sessions available.' }),
+    jsx('ul', { 'aria-label': 'Recent sessions', style: { listStyle: 'none', padding: 0, margin: 0 }, children: rows.map(row => jsx('li', { children: jsxs('button', { type: 'button', style: rowStyle, onClick: () => open(row), children: [
+      jsxs('span', { style: { display: 'grid', gap: 3, minWidth: 0, overflowWrap: 'anywhere' }, children: [
+        jsx('strong', { children: row.title }),
+        jsx('span', { style: muted, title: row.folder, children: `${row.project} · ${row.route.profile} · ${gateway(row.route)}` }),
+        row.description && jsx('span', { style: muted, children: row.description }),
+      ] }),
+      jsxs('span', { style: { ...muted, flexShrink: 0, textAlign: 'right', fontSize: 12 }, children: [
+        row.activity ? jsx('time', { dateTime: new Date(row.activity).toISOString(), children: time(row.activity) }) : 'Time unknown',
+        row.status && jsx('span', { style: { display: 'block' }, children: row.status }),
+      ] }),
+    ] }) }, row.key)) }),
+  ] });
+}
+export default {
+  id: 'rail', name: 'Rail', description: 'A flat, live timeline of sessions across profiles and gateways.',
+  register(ctx) {
+    const run = () => host.navigate(PATH);
+    ctx.register({ id: 'page', area: ROUTES_AREA, data: { path: PATH }, render: () => jsx(Rail, {}) });
+    ctx.register({ id: 'nav', area: SIDEBAR_NAV_AREA, data: { path: PATH, label: 'Rail', codicon: 'timeline-view-icon' } });
+    ctx.register({ id: 'open', area: PALETTE_AREA, data: { id: 'rail.open', label: 'Open Rail', keywords: ['activity', 'timeline', 'sessions'], run } });
+    let pending = false;
+    for (const type of ['message.start', 'message.complete', 'session.started', 'session.updated', 'session.closed', 'approval.request', 'approval.settled', 'clarify.request', 'gateway.ready']) {
+      ctx.onEvent(type, () => {
+        if (pending) return;
+        pending = true;
+        ctx.setTimeout(() => { pending = false; void queryClient.invalidateQueries({ queryKey: KEY }); }, 3000);
+      });
+    }
+  },
+};
