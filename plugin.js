@@ -53,6 +53,20 @@ export async function load(previous = []) {
   return { sources, rows: timeline(sources) };
 }
 const muted = { color: 'var(--ui-text-secondary)' };
+const STATE_BADGES = {
+  'Working': { icon: '▶', color: 'var(--ui-success, var(--ui-accent))' },
+  'Needs you': { icon: '!', color: 'var(--ui-warning, var(--ui-accent))' },
+  'Stale': { icon: '↻', color: 'var(--ui-orange, var(--ui-text-secondary))' },
+  'Live status unavailable': { icon: '?', color: 'var(--ui-text-secondary)' },
+};
+function StateBadge({ status }) {
+  const { icon, color } = STATE_BADGES[status] || { icon: '·', color: 'var(--ui-text-secondary)' };
+  const label = status || 'No live activity';
+  return jsxs('span', {
+    style: { color, display: 'inline-flex', alignItems: 'center', gap: 5, padding: '1px 6px', marginTop: 3, border: '1px solid var(--ui-stroke-secondary)', borderRadius: 8 },
+    children: [jsx('span', { 'aria-hidden': true, children: icon }), label],
+  });
+}
 const rowStyle = { display: 'flex', width: '100%', gap: 18, justifyContent: 'space-between', textAlign: 'left', padding: '10px 4px', borderBottom: '1px solid var(--ui-stroke-secondary)', cursor: 'pointer' };
 const time = ms => new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' });
 function open(row) {
@@ -79,7 +93,7 @@ function Rail() {
       ] }),
       jsxs('span', { style: { ...muted, flexShrink: 0, textAlign: 'right', fontSize: 12 }, children: [
         row.activity ? jsx('time', { dateTime: new Date(row.activity).toISOString(), children: time(row.activity) }) : 'Time unknown',
-        row.status && jsx('span', { style: { display: 'block' }, children: row.status }),
+        jsx('span', { style: { display: 'block' }, children: jsx(StateBadge, { status: row.status }) }),
       ] }),
     ] }) }, row.key)) }),
   ] });

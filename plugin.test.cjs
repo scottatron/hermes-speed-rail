@@ -12,11 +12,22 @@ const source = readFileSync(filename, 'utf8')
   .replace(/^export default /m, 'const plugin = ');
 const areas = { ROUTES_AREA: Symbol('routes'), SIDEBAR_NAV_AREA: Symbol('sidebar'), PALETTE_AREA: Symbol('palette') };
 const loadPlugin = (host = {}, globals = {}) => runInNewContext(
-  `${source}\n;({ timeline, load, plugin });`,
+  `${source}\n;({ timeline, load, plugin, StateBadge });`,
   { host, setTimeout, clearTimeout, ...areas, ...globals }, { filename },
 );
 const route = (connectionId, profile = 'default') => ({ mode: 'remote', connectionId, profile });
 const session = (id, activity) => ({ id, last_active: activity });
+
+test('renders distinct state icons with readable labels', () => {
+  const element = (type, props) => ({ type, props });
+  const { StateBadge } = loadPlugin({}, { jsx: element, jsxs: element });
+  for (const [status, icon] of [['Working', '▶'], ['Needs you', '!'], ['Stale', '↻'], ['Live status unavailable', '?'], ['', '·']]) {
+    const badge = StateBadge({ status });
+    assert.equal(badge.props.children[0].props.children, icon);
+    assert.equal(badge.props.children[0].props['aria-hidden'], true);
+    assert.equal(badge.props.children[1], status || 'No live activity');
+  }
+});
 
 test('merges gateway histories into one newest-first timeline', () => {
   const { timeline } = loadPlugin();
