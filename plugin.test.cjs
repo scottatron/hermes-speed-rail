@@ -104,7 +104,12 @@ test('registers the Rail route, sidebar link, and working palette action', () =>
   plugin.register({ register: entry => registrations.push(entry), onEvent() {} });
   assert.equal(plugin.id, 'rail');
   const byArea = new Map(registrations.map(entry => [entry.area, entry]));
-  assert.equal(registrations.length, 3);
+  assert.equal(registrations.length, 4);
+  const dock = byArea.get('panes');
+  assert.equal(dock.title, 'Rail');
+  assert.equal(dock.data.placement, 'right');
+  assert.equal(dock.data.dock.pane, 'workspace');
+  assert.equal(dock.data.dock.pos, 'right');
   assert.equal(byArea.get(areas.ROUTES_AREA).data.path, '/rail');
   assert.equal(typeof byArea.get(areas.ROUTES_AREA).render, 'function');
   assert.equal(byArea.get(areas.SIDEBAR_NAV_AREA).data.path, '/rail');

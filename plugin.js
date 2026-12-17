@@ -75,25 +75,25 @@ function open(row) {
   Promise.resolve().then(() => host.openSession(row.id, { profile: row.route.targetProfile || row.route.profile, route: row.route }))
     .catch(error => host.notify({ kind: 'error', message: `Rail: ${error.message || error}` }));
 }
-function Rail() {
+function Rail({ compact = false }) {
   const q = useQuery({ queryKey: KEY, queryFn: () => load(queryClient.getQueryData(KEY)?.sources), refetchInterval: 15000, retry: false });
   const rows = q.data?.rows || [];
   const down = q.data?.sources.filter(s => s.stale).map(s => `${s.route.profile} · ${gateway(s.route)}`) || [];
-  return jsx('div', { style: { height: '100%', overflowY: 'auto' }, children: jsxs('section', { style: { width: '100%', maxWidth: '960px', marginInline: 'auto', boxSizing: 'border-box', padding: '16px 22px' }, children: [
+  return jsx('div', { style: { height: '100%', overflowY: 'auto' }, children: jsxs('section', { style: { width: '100%', maxWidth: '960px', marginInline: 'auto', boxSizing: 'border-box', padding: compact ? '8px 12px' : '16px 22px' }, children: [
     jsxs('header', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }, children: [
-      jsxs('div', { children: [jsx('h1', { style: { fontSize: 20, fontWeight: 600 }, children: 'Rail' }), jsx('p', { style: muted, children: 'Session activity · newest first' })] }),
+      jsxs('div', { children: [!compact && jsx('h1', { style: { fontSize: 20, fontWeight: 600 }, children: 'Rail' }), jsx('p', { style: muted, children: compact ? 'Newest first' : 'Session activity · newest first' })] }),
       jsx('button', { type: 'button', disabled: q.isFetching, onClick: () => q.refetch(), children: q.isFetching ? 'Refreshing…' : 'Refresh' }),
     ] }),
     q.isError && jsx('p', { role: 'status', style: muted, children: q.data ? 'Refresh failed; showing the previous snapshot.' : 'Could not load gateway connections.' }),
     down.length > 0 && jsx('p', { role: 'status', style: muted, children: `Unavailable: ${down.join(', ')}` }),
     !rows.length && !q.isPending && !q.isError && jsx('p', { style: muted, children: 'No recent sessions available.' }),
-    jsx('ul', { 'aria-label': 'Recent sessions', style: { listStyle: 'none', padding: 0, margin: 0 }, children: rows.map(row => jsx('li', { children: jsxs('button', { type: 'button', style: rowStyle, onClick: () => open(row), children: [
+    jsx('ul', { 'aria-label': 'Recent sessions', style: { listStyle: 'none', padding: 0, margin: 0 }, children: rows.map(row => jsx('li', { children: jsxs('button', { type: 'button', style: compact ? { ...rowStyle, flexDirection: 'column', gap: 4 } : rowStyle, onClick: () => open(row), children: [
       jsxs('span', { style: { display: 'grid', gap: 3, minWidth: 0, overflowWrap: 'anywhere' }, children: [
         jsx('strong', { children: row.title }),
         jsx('span', { style: muted, title: row.folder, children: `${row.project} · ${row.route.profile} · ${gateway(row.route)}` }),
         row.description && jsx('span', { style: muted, children: row.description }),
       ] }),
-      jsxs('span', { style: { ...muted, flexShrink: 0, textAlign: 'right', fontSize: 12 }, children: [
+      jsxs('span', { style: { ...muted, flexShrink: 0, textAlign: compact ? 'left' : 'right', fontSize: 12, ...(compact ? { display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '0 6px' } : {}) }, children: [
         row.activity ? jsx('time', { dateTime: new Date(row.activity).toISOString(), children: time(row.activity) }) : 'Time unknown',
         jsx('span', { style: { display: 'block' }, children: jsx(StateBadge, { status: row.status }) }),
         row.unread && jsx('span', { style: { display: 'block' }, children: jsx(StateBadge, { status: 'Unread' }) }),
@@ -105,6 +105,7 @@ export default {
   id: 'rail', name: 'Rail', description: 'A flat, live timeline of sessions across profiles and gateways.',
   register(ctx) {
     const run = () => host.navigate(PATH);
+    ctx.register({ id: 'dock', area: 'panes', title: 'Rail', data: { placement: 'right', width: '320px', dock: { pane: 'workspace', pos: 'right' } }, render: () => jsx(Rail, { compact: true }) });
     ctx.register({ id: 'page', area: ROUTES_AREA, data: { path: PATH }, render: () => jsx(Rail, {}) });
     ctx.register({ id: 'nav', area: SIDEBAR_NAV_AREA, data: { path: PATH, label: 'Rail', codicon: 'timeline-view-icon' } });
     ctx.register({ id: 'open', area: PALETTE_AREA, data: { id: 'rail.open', label: 'Open Rail', keywords: ['activity', 'timeline', 'sessions'], run } });
