@@ -13,7 +13,7 @@ const source = readFileSync(filename, 'utf8')
 const areas = { ROUTES_AREA: Symbol('routes'), SIDEBAR_NAV_AREA: Symbol('sidebar'), PALETTE_AREA: Symbol('palette') };
 const loadPlugin = (host = {}, globals = {}) => runInNewContext(
   `${source}\n;({ timeline, load, plugin });`,
-  { host, ...areas, ...globals }, { filename },
+  { host, setTimeout, clearTimeout, ...areas, ...globals }, { filename },
 );
 const route = (connectionId, profile = 'default') => ({ mode: 'remote', connectionId, profile });
 const session = (id, activity) => ({ id, last_active: activity });
@@ -25,6 +25,19 @@ test('merges gateway histories into one newest-first timeline', () => {
     { route: route('west'), stored: [session('newest', '2023-11-14T22:13:50Z'), session('second', 1700000025)] },
   ]);
   assert.deepEqual(Array.from(rows, row => row.id), ['newest', 'second', 'middle', 'oldest']);
+});
+
+test('retains last-known rows as stale after a deadline and filters hidden/internal sessions', async () => {
+  const r = route('east');
+  const { load } = loadPlugin({
+    profileRoutes: async () => [r],
+    listPersistedSessions: () => new Promise(() => {}),
+    requestProfile: async () => ({ sessions: [] }),
+  }, { setTimeout: fn => setTimeout(fn, 5) });
+  const stored = [session('visible', 1700000000), { id: 'hidden', hidden: true }, { id: 'child', is_internal_child: true }];
+  const result = await load([{ route: r, stored }]);
+  assert.deepEqual(Array.from(result.rows, row => [row.id, row.status]), [['visible', 'Stale']]);
+  assert.equal(result.sources[0].stale, true);
 });
 
 test('keeps the same session ID distinct across gateways', () => {

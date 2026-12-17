@@ -13,14 +13,14 @@ const stamp = v => {
 const gateway = r => r.mode === 'local' ? 'Local' : r.connectionId || 'Local';
 export function timeline(sources) {
   const rows = new Map();
-  for (const { route, stored, live } of sources) {
+  for (const { route, stored, live, stale } of sources) {
     const active = new Map((live || []).map(s => [s.session_key || s.id, s.status]));
     for (const s of stored || []) {
-      if (!s.id || s.archived) continue;
+      if (!s.id || s.archived || s.hidden || s.is_internal_child) continue;
       const key = JSON.stringify([route.connectionId || 'local', route.profile, s.id]);
       const activity = Math.max(stamp(s.last_active), stamp(s.last_activity_at), stamp(s.started_at));
       const state = active.get(s.id);
-      const status = state === 'waiting' ? 'Needs you' : state === 'working' || state === 'starting' ? 'Working' : !live ? 'Live status unavailable' : '';
+      const status = stale ? 'Stale' : state === 'waiting' ? 'Needs you' : state === 'working' || state === 'starting' ? 'Working' : !live ? 'Live status unavailable' : '';
       const folder = s.git_repo_root || s.cwd || '';
       const row = { key, id: s.id, route, activity, status, folder, title: s.title || s.preview || 'Untitled session', description: s.last_activity_description || '', project: s.project_name || folder.split(/[\\/]/).filter(Boolean).at(-1) || 'No project' };
       if (!rows.has(key) || rows.get(key).activity < activity) rows.set(key, row);
@@ -29,18 +29,25 @@ export function timeline(sources) {
   return [...rows.values()].sort((a, b) => b.activity - a.activity || a.key.localeCompare(b.key));
 }
 const sessions = x => { if (!Array.isArray(x?.sessions)) throw Error('Session list unavailable'); return x.sessions; };
-export async function load() {
+const routeKey = r => JSON.stringify([r.connectionId, r.profile, r.targetProfile]);
+function deadline(promise, ms) {
+  let timer;
+  const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(Error('Gateway timed out')), ms); });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+export async function load(previous = []) {
   const routes = await host.profileRoutes();
+  const history = new Map(previous.map(s => [routeKey(s.route), s.stored]));
   const sources = [];
   // Limit fan-out on installations with many profiles.
   for (let i = 0; i < routes.length; i += 4) {
     sources.push(...await Promise.all(routes.slice(i, i + 4).map(async route => {
       const profile = route.targetProfile || route.profile;
       const [stored, live] = await Promise.allSettled([
-        Promise.resolve().then(() => host.listPersistedSessions(route, { profile, limit: LIMIT })).then(sessions),
-        Promise.resolve().then(() => host.requestProfile(route, 'session.active_list', { profile }, 8000)).then(sessions),
+        deadline(Promise.resolve().then(() => host.listPersistedSessions(route, { profile, limit: LIMIT })).then(sessions), 8000),
+        deadline(Promise.resolve().then(() => host.requestProfile(route, 'session.active_list', { profile }, 8000)).then(sessions), 9000),
       ]);
-      return { route, stored: stored.value, live: live.value };
+      return { route, stored: stored.value ?? history.get(routeKey(route)), live: live.value, stale: stored.status === 'rejected' };
     })));
   }
   return { sources, rows: timeline(sources) };
@@ -53,9 +60,9 @@ function open(row) {
     .catch(error => host.notify({ kind: 'error', message: `Rail: ${error.message || error}` }));
 }
 function Rail() {
-  const q = useQuery({ queryKey: KEY, queryFn: load, refetchInterval: 15000, retry: false });
+  const q = useQuery({ queryKey: KEY, queryFn: () => load(queryClient.getQueryData(KEY)?.sources), refetchInterval: 15000, retry: false });
   const rows = q.data?.rows || [];
-  const down = q.data?.sources.filter(s => !s.stored).map(s => `${s.route.profile} · ${gateway(s.route)}`) || [];
+  const down = q.data?.sources.filter(s => s.stale).map(s => `${s.route.profile} · ${gateway(s.route)}`) || [];
   return jsxs('section', { style: { height: '100%', overflowY: 'auto', padding: '16px 22px' }, children: [
     jsxs('header', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }, children: [
       jsxs('div', { children: [jsx('h1', { style: { fontSize: 20, fontWeight: 600 }, children: 'Rail' }), jsx('p', { style: muted, children: 'Session activity · newest first' })] }),
