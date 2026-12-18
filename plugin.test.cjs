@@ -134,9 +134,12 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   const AgentOrb = Symbol('AgentOrb');
   const Tip = Symbol('Tip');
   const SessionStatusDot = Symbol('SessionStatusDot');
+  const focus = { id: 'east', owner: { connectionId: 'east', profile: 'default' } };
   const mount = () => {
     const registrations = [];
-    const { plugin, timeline } = loadPlugin({}, {
+    const { plugin, timeline } = loadPlugin({ state: {
+      focusedStoredSessionId: { get: () => focus.id }, focusedSessionOwner: { get: () => focus.owner },
+    } }, {
       jsx: element, jsxs: element,
       sdk: { AgentOrb, Tip, SessionStatusDot },
       atom: value => ({ get: () => value, set: next => { value = next; } }),
@@ -155,6 +158,12 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   const rows = view => find(view, node => node.type === 'li').length;
   const render = mount();
   assert.equal(rows(render('dock')), 2);
+  const current = view => find(render(view), node => node.props['aria-current'] === 'true');
+  assert.equal(current('dock').length, 1);
+  focus.owner = { connectionId: 'west', profile: 'default' };
+  assert.equal(current('page').length, 0);
+  focus.id = 'west';
+  assert.equal(current('page').length, 1);
   assert.equal(find(render('dock'), node => node.type === 'button' && /^(Refresh|Refreshing…)$/.test(node.props.children)).length, 0);
   for (const view of ['dock', 'page']) {
     assert.equal(find(render(view), node => typeof node.props.children === 'string' && /newest first/i.test(node.props.children)).length, 0);
@@ -192,6 +201,7 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   assert.equal(nativeDots(render('dock')).length, 0);
   sources[1].stored.pop();
   options[1].props.onClick();
+  assert.equal(current('dock').length, 0);
   assert.equal(toggles(render('page'))[1].props['aria-pressed'], false);
   assert.equal(rows(render('page')), 1);
   assert.equal(find(render('page'), node => node.props.children === 'Unavailable: default · west').length, 0);

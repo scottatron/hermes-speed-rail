@@ -114,8 +114,10 @@ function open(row) {
   Promise.resolve().then(() => host.openSession(row.id, { profile: row.route.targetProfile || row.route.profile, route: row.route }))
     .catch(error => host.notify({ kind: 'error', message: `Rail: ${error.message || error}` }));
 }
-function Rail({ compact = false, excluded, saveExcluded }) {
+function Rail({ compact = false, excluded, saveExcluded, focus }) {
   const q = useQuery({ queryKey: KEY, queryFn: () => load(queryClient.getQueryData(KEY)?.sources), refetchInterval: 15000, retry: false });
+  const focusedId = useValue(focus.id);
+  const focusedOwner = useValue(focus.owner);
   const hidden = useValue(excluded);
   const profiles = q.data?.sources || [];
   const included = ({ route }) => !hidden.includes(routeKey(route));
@@ -156,7 +158,10 @@ function Rail({ compact = false, excluded, saveExcluded }) {
     q.isError && jsx('p', { role: 'status', style: muted, children: q.data ? 'Refresh failed; showing the previous snapshot.' : 'Could not load gateway connections.' }),
     down.length > 0 && jsx('p', { role: 'status', style: muted, children: `Unavailable: ${down.join(', ')}` }),
     !rows.length && !q.isPending && !q.isError && jsx('p', { style: muted, children: profiles.length && !selected.length ? 'Select a profile to see its sessions.' : 'No recent sessions available.' }),
-    jsx('ul', { 'aria-label': 'Recent sessions', style: { listStyle: 'none', padding: 0, margin: 0 }, children: rows.map(row => jsx('li', { children: jsxs('button', { type: 'button', style: compact ? { ...rowStyle, flexDirection: 'column', gap: 4 } : rowStyle, onClick: () => open(row), children: [
+    jsx('ul', { 'aria-label': 'Recent sessions', style: { listStyle: 'none', padding: 0, margin: 0 }, children: rows.map(row => {
+      const current = row.id === focusedId && focusedOwner?.connectionId === (row.route.connectionId || 'local') && focusedOwner.profile === row.route.profile;
+      const style = { ...rowStyle, ...(compact ? { flexDirection: 'column', gap: 4 } : {}), ...(current ? { backgroundColor: 'var(--ui-row-active-background)' } : {}) };
+      return jsx('li', { children: jsxs('button', { type: 'button', 'aria-current': current ? 'true' : undefined, style, onClick: () => open(row), children: [
       jsxs('span', { style: { display: 'grid', gap: 3, minWidth: 0, overflowWrap: 'anywhere' }, children: [
         jsxs('span', { style: { display: 'flex', alignItems: 'flex-start', gap: 6 }, children: [
           jsx(ProfileIcon, { route: row.route, size: 18, tooltip: true }),
@@ -171,7 +176,8 @@ function Rail({ compact = false, excluded, saveExcluded }) {
           ? jsx(sdk.SessionStatusDot, { storedSessionId: row.id })
           : jsx(StateBadge, { status: row.status, unread: row.unread }),
       }),
-    ] }) }, row.key)) }),
+      ] }) }, row.key);
+    }) }),
   ] }) });
 }
 export default {
@@ -185,8 +191,12 @@ export default {
       ctx.storage.set(filterKey, next);
       excluded.set(next);
     };
-    ctx.register({ id: 'dock', area: 'panes', title: 'Rail', data: { placement: 'right', width: '320px', dock: { pane: 'workspace', pos: 'right' } }, render: () => jsx(Rail, { compact: true, excluded, saveExcluded }) });
-    ctx.register({ id: 'page', area: ROUTES_AREA, data: { path: PATH }, render: () => jsx(Rail, { excluded, saveExcluded }) });
+    const focus = {
+      id: host.state?.focusedStoredSessionId ?? atom(null),
+      owner: host.state?.focusedSessionOwner ?? atom(null),
+    };
+    ctx.register({ id: 'dock', area: 'panes', title: 'Rail', data: { placement: 'right', width: '320px', dock: { pane: 'workspace', pos: 'right' } }, render: () => jsx(Rail, { compact: true, excluded, saveExcluded, focus }) });
+    ctx.register({ id: 'page', area: ROUTES_AREA, data: { path: PATH }, render: () => jsx(Rail, { excluded, saveExcluded, focus }) });
     ctx.register({ id: 'nav', area: SIDEBAR_NAV_AREA, data: { path: PATH, label: 'Rail', codicon: 'timeline-view-icon' } });
     ctx.register({ id: 'open', area: PALETTE_AREA, data: { id: 'rail.open', label: 'Open Rail', keywords: ['activity', 'timeline', 'sessions'], run } });
     let pending = false;
