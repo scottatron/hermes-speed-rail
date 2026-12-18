@@ -534,7 +534,8 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
       assert.equal(statusText.props.style.gridColumn, 2);
       assert.equal(button.props.children[1].props.style.gridRow, 2);
       assert.equal(find(button, node => node.type === AgentOrb)[0].props.size, 24);
-      assert.equal(button.props.children[1].props.style.paddingInlineStart, 31);
+      assert.equal(button.props.children[0].props.style.gap, 9);
+      assert.equal(button.props.children[1].props.style.paddingInlineStart, 34);
 
       const glyphs = find(button, node => node.type === 'svg').map(node => node.props.className);
       assert.deepEqual(glyphs, ['rail-run-spinner', 'rail-run-orbit']);
