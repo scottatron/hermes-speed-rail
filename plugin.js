@@ -155,7 +155,8 @@ function Rail({ compact = false, excluded, saveExcluded, focus }) {
   const allRows = q.data?.rows || [];
   const rows = allRows.filter(included);
   // The SDK dot is keyed only by stored ID, not by gateway or profile.
-  // Keep the routed status for secondary gateways and known ID collisions.
+  // Known ID collisions must use the routed status. Otherwise allow Chats'
+  // live unread marker on settled rows even when the gateway has not saved it.
   const ids = new Set();
   const ambiguousIds = new Set();
   for (const { id } of allRows) {
@@ -208,7 +209,7 @@ function Rail({ compact = false, excluded, saveExcluded, focus }) {
       ] }),
       jsxs('span', { className: 'rail-status-slot', style: { position: 'absolute', right: 8, top: 10, width: 10, height: 18, display: 'grid', placeItems: 'center', transform: 'scale(1.5)' }, children: [
         jsx('span', { className: 'rail-status-original', style: { display: 'inline-flex' }, children:
-          sdk.SessionStatusDot && row.route.primary === true && row.status !== 'Stale' && !ambiguousIds.has(row.id)
+          sdk.SessionStatusDot && !ambiguousIds.has(row.id) && (row.route.primary === true ? row.status !== 'Stale' : !row.status)
             ? jsx(sdk.SessionStatusDot, { storedSessionId: row.id })
             : jsx(StateBadge, { status: row.status, unread: row.unread }),
         }),

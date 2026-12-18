@@ -209,6 +209,11 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   ]);
   const nativeDots = view => find(expand(view), node => node.type === SessionStatusDot);
   assert.deepEqual(nativeDots(render('dock')).map(dot => dot.props.storedSessionId), ['east']);
+  sources[1].stale = false;
+  sources[1].live = [{ id: 'runtime-west', session_key: 'west', status: 'idle' }];
+  assert.deepEqual(nativeDots(render('dock')).map(dot => dot.props.storedSessionId), ['east', 'west']);
+  sources[1].stale = true;
+  delete sources[1].live;
   const spinnerCss = find(render('dock'), node => node.type === 'style').map(node => node.props.children).join('\n');
   for (const marker of ['data-rail-working', 'data-rail-background', 'border-dashed', '.rail-run-orbit', 'prefers-reduced-motion']) {
     assert.ok(spinnerCss.includes(marker), marker);
