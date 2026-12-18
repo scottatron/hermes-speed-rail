@@ -60,6 +60,7 @@ function ProfileIcon({ route, size }) {
   const color = profileColor?.(route.profile) || 'var(--ui-accent)';
   return jsx('span', {
     'aria-hidden': true,
+    title: `${route.profile} · ${gateway(route)}`,
     style: { display: 'inline-grid', placeItems: 'center', width: size, height: size, flex: 'none', borderRadius: '50%', color, background: AgentOrb ? undefined : profileColorSoft?.(color, 22) || 'var(--ui-stroke-secondary)', fontSize: size <= 18 ? 10 : 12, fontWeight: 700 },
     children: AgentOrb
       ? jsx(AgentOrb, { profile: route.profile, connectionId: route.connectionId, size })

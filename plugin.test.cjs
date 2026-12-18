@@ -160,6 +160,8 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   assert.deepEqual(orbs.map(({ props }) => [props.connectionId, props.profile, props.size]), [
     ['east', 'default', 24], ['west', 'default', 24], ['east', 'default', 18], ['west', 'default', 18],
   ]);
+  const feedIcons = find(expand(render('dock')), node => node.props.children?.type === AgentOrb && node.props.children.props.size === 18);
+  assert.deepEqual(feedIcons.map(icon => icon.props.title), ['default · east', 'default · west']);
   options[1].props.onClick();
   assert.equal(toggles(render('page'))[1].props['aria-pressed'], false);
   assert.equal(rows(render('page')), 1);
