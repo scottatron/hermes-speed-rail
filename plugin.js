@@ -99,7 +99,16 @@ function Rail({ compact = false, excluded, saveExcluded }) {
   const profiles = q.data?.sources || [];
   const included = ({ route }) => !hidden.includes(routeKey(route));
   const selected = profiles.filter(included);
-  const rows = (q.data?.rows || []).filter(included);
+  const allRows = q.data?.rows || [];
+  const rows = allRows.filter(included);
+  // The SDK dot is keyed only by stored ID, not by gateway or profile.
+  // Keep the routed status for secondary gateways and known ID collisions.
+  const ids = new Set();
+  const ambiguousIds = new Set();
+  for (const { id } of allRows) {
+    if (ids.has(id)) ambiguousIds.add(id);
+    ids.add(id);
+  }
   const down = selected.filter(s => s.stale).map(s => `${s.route.profile} · ${gateway(s.route)}`);
   return jsx('div', { style: { height: '100%', overflowY: 'auto' }, children: jsxs('section', { style: { width: '100%', maxWidth: '960px', marginInline: 'auto', boxSizing: 'border-box', padding: compact ? '8px 12px' : '16px 22px' }, children: [
     !compact && jsx('h1', { style: { fontSize: 20, fontWeight: 600, marginBottom: 12 }, children: 'Rail' }),
@@ -129,7 +138,10 @@ function Rail({ compact = false, excluded, saveExcluded }) {
       jsxs('span', { style: { display: 'grid', gap: 3, minWidth: 0, overflowWrap: 'anywhere' }, children: [
         jsxs('span', { style: { display: 'flex', alignItems: 'flex-start', gap: 6 }, children: [
           jsxs('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 4, flex: 'none' }, children: [
-            jsx(StateBadge, { status: row.status, unread: row.unread }), jsx(ProfileIcon, { route: row.route, size: 18, tooltip: true }),
+            sdk.SessionStatusDot && row.route.primary === true && row.status !== 'Stale' && !ambiguousIds.has(row.id)
+              ? jsx(sdk.SessionStatusDot, { storedSessionId: row.id })
+              : jsx(StateBadge, { status: row.status, unread: row.unread }),
+            jsx(ProfileIcon, { route: row.route, size: 18, tooltip: true }),
           ] }),
           jsx('strong', { children: row.title }),
         ] }),

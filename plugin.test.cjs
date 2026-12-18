@@ -127,16 +127,17 @@ test('registers the Rail route, sidebar link, and working palette action', () =>
 });
 
 test('profile icon buttons filter both Rail views and preserve the selection on reload', () => {
-  const sources = ['east', 'west'].map(id => ({ route: route(id), stored: [session(id, 1)], stale: id === 'west' }));
+  const sources = ['east', 'west'].map(id => ({ route: { ...route(id), primary: id === 'east' }, stored: [session(id, 1)], stale: id === 'west' }));
   const element = (type, props) => ({ type, props });
   const storage = new Map();
   const AgentOrb = Symbol('AgentOrb');
   const Tip = Symbol('Tip');
+  const SessionStatusDot = Symbol('SessionStatusDot');
   const mount = () => {
     const registrations = [];
     const { plugin, timeline } = loadPlugin({}, {
       jsx: element, jsxs: element,
-      sdk: { AgentOrb, Tip },
+      sdk: { AgentOrb, Tip, SessionStatusDot },
       atom: value => ({ get: () => value, set: next => { value = next; } }),
       useValue: atom => atom.get(),
       useQuery: () => ({ data: { sources, rows: timeline(sources) } }),
@@ -171,6 +172,11 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   assert.deepEqual(tips.map(tip => [tip.props.label, tip.props.children.type]), [
     ['default · east', 'button'], ['default · west', 'button'], ['default · east', 'span'], ['default · west', 'span'],
   ]);
+  const nativeDots = view => find(expand(view), node => node.type === SessionStatusDot);
+  assert.deepEqual(nativeDots(render('dock')).map(dot => dot.props.storedSessionId), ['east']);
+  sources[1].stored.push(session('east', 1));
+  assert.equal(nativeDots(render('dock')).length, 0);
+  sources[1].stored.pop();
   options[1].props.onClick();
   assert.equal(toggles(render('page'))[1].props['aria-pressed'], false);
   assert.equal(rows(render('page')), 1);
