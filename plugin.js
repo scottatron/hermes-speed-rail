@@ -4,6 +4,7 @@ import * as sdk from '@hermes/plugin-sdk';
 
 // Routing pattern informed by the MIT-licensed Hermes Session Inbox.
 const PATH = '/rail';
+const DOCK_ID = 'rail:dock';
 const KEY = ['rail', 'timeline'];
 const LIMIT = 75;
 const CACHE_PROBE_LIMIT = 8;
@@ -301,13 +302,25 @@ export default {
         focusSession(list);
       }
     };
+    const visibleList = () => Array.from(document.querySelectorAll('.rail-session-list'))
+      .find(node => node.getClientRects().length && !node.closest('[inert]'));
     const claimRailFocus = () => {
-      const list = Array.from(document.querySelectorAll('.rail-session-list')).find(node => node.getClientRects().length && !node.closest('[inert]'));
-      if (list) focusSession(list);
-      else {
-        focusOnOpen = true;
-        run();
+      const list = visibleList();
+      if (list) return focusSession(list);
+      if (typeof host.revealPane === 'function') {
+        host.revealPane(DOCK_ID);
+        let checks = 40;
+        const afterReveal = () => {
+          const dock = visibleList();
+          if (dock) focusSession(dock);
+          else if (--checks > 0) ctx.setTimeout(afterReveal, 25);
+          else host.notify({ kind: 'error', message: 'Could not focus the Rail pane. Use Open Rail to open the full page.' });
+        };
+        ctx.setTimeout(afterReveal, 0);
+        return;
       }
+      focusOnOpen = true;
+      run();
     };
     const focusRail = () => {
       const palette = document.querySelector?.('[role="dialog"]:has([cmdk-root])') ?? document.activeElement?.closest('[role="dialog"]');

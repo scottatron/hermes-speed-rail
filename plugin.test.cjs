@@ -209,6 +209,29 @@ test('Focus Rail prefers the selected session and falls back to the first row', 
   assert.equal(focused, 'first');
 });
 
+test('Focus Rail reveals the docked tab before considering the workspace page', () => {
+  const entries = [];
+  const timers = [];
+  const revealed = [];
+  const navigations = [];
+  let mounted = false;
+  let focused = false;
+  const list = { getClientRects: () => [{}], closest: () => null, querySelector: () => null, focus: () => { focused = true; } };
+  const { plugin } = loadPlugin({ revealPane: id => revealed.push(id), navigate: path => navigations.push(path) }, {
+    atom: value => ({ get: () => value }), document: { querySelectorAll: () => mounted ? [list] : [] },
+  });
+  plugin.register({ register: entry => entries.push(entry), onEvent() {}, storage: new Map(), setTimeout: fn => timers.push(fn) });
+  entries.find(entry => entry.id === 'focus').data.run();
+  timers.shift()();
+  timers.shift()();
+  assert.deepEqual(revealed, ['rail:dock']);
+  assert.deepEqual(navigations, []);
+  mounted = true;
+  while (timers.length) timers.shift()();
+  assert.equal(focused, true);
+  assert.deepEqual(navigations, []);
+});
+
 test('Focus Rail waits until the closing palette restores composer focus', () => {
   const entries = [];
   const timers = [];
