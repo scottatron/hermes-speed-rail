@@ -326,6 +326,54 @@ test('focused Rail list supports Vim motions without leaking prefixes across blu
   }
 });
 
+test('e archives only the focused routed session and advances after confirmation', async () => {
+  const entries = [], requests = [], notices = [];
+  const east = { ...route('east'), targetProfile: 'backend' }, west = route('west');
+  const sources = [{ route: east, stored: [session('same', 2)] }, { route: west, stored: [session('same', 1)] }];
+  let finish, data, refreshed = false;
+  const doc = {};
+  const list = { querySelectorAll: () => buttons, focus: () => { doc.activeElement = list; } };
+  const buttons = Array.from({ length: 2 }, () => ({ closest: () => list, focus() { doc.activeElement = this; } }));
+  const element = (type, props) => ({ type, props });
+  const { plugin, timeline } = loadPlugin({
+    requestProfile: (...args) => { requests.push(args); return new Promise(resolve => { finish = resolve; }); },
+    notify: notice => notices.push(notice),
+  }, {
+    document: doc, jsx: element, jsxs: element, sdk: {},
+    atom: value => ({ get: () => value }), useValue: atom => atom.get(), useQuery: () => ({ data }),
+    queryClient: { cancelQueries: async () => {}, setQueryData: (_, update) => { data = update(data); }, invalidateQueries: () => { refreshed = true; } },
+  });
+  data = { sources, rows: timeline(sources) };
+  plugin.register({ register: entry => entries.push(entry), onEvent() {}, storage: new Map() });
+  const view = entries.find(entry => entry.id === 'dock').render();
+  const ul = view.type(view.props).props.children.props.children.find(node => node?.type === 'ul');
+  const keydown = ul.props.children[0].props.children.props.onKeyDown;
+  const press = options => keydown({ key: 'e', currentTarget: buttons[0], preventDefault() {}, stopPropagation() {}, ...options });
+  buttons[0].focus();
+  press({ repeat: true });
+  assert.equal(requests.length, 0);
+  const failed = press();
+  assert.equal(requests.length, 1);
+  finish({ archived: false });
+  await failed;
+  assert.equal(doc.activeElement, buttons[0]);
+  assert.equal(data.rows.length, 2);
+  assert.equal(notices[0].kind, 'error');
+  const archived = press();
+  press();
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1][0], east);
+  assert.equal(requests[1][1], 'session.archive');
+  assert.deepEqual({ ...requests[1][2] }, { session_id: 'same', profile: 'backend', archived: true });
+  assert.equal(doc.activeElement, buttons[0]);
+  finish({ archived: true, session_key: 'same' });
+  await archived;
+  assert.equal(doc.activeElement, buttons[1]);
+  assert.equal(data.rows.length, 1);
+  assert.equal(data.rows[0].route, west);
+  assert.equal(refreshed, true);
+});
+
 test('profile icon buttons filter both Rail views and preserve the selection on reload', async () => {
   const sources = ['east', 'west'].map(id => ({ route: { ...route(id), primary: id === 'east' }, stored: [{ ...session(id, 1), last_activity_description: id === 'east' ? 'Starting new turn' : 'Checking release notes' }], stale: id === 'west' }));
   const element = (type, props) => ({ type, props });

@@ -216,6 +216,38 @@ function moveRailFocus(direction, count = 1) {
   rows[next]?.focus();
 }
 const vimPrefixes = new WeakMap();
+const archiving = new Set();
+async function archiveRow(row, button, list) {
+  if (document.activeElement !== button || archiving.has(row.key)) return;
+  archiving.add(row.key);
+  try {
+    const result = await host.requestProfile(row.route, 'session.archive', {
+      session_id: row.id, profile: row.route.targetProfile || row.route.profile, archived: true,
+    }, 10000, { spawnPriority: 'foreground' });
+    const confirmed = result?.archived === true ||
+      (result?.archived === undefined && result?.ok === true && result.session_id === row.id);
+    if (!confirmed) throw Error('Gateway did not confirm the archive');
+    await queryClient.cancelQueries({ queryKey: KEY });
+    if (document.activeElement === button) {
+      const visible = Array.from(list.querySelectorAll('.rail-session-row'));
+      const index = visible.indexOf(button);
+      (visible[index + 1] || visible[index - 1] || list).focus();
+    }
+    queryClient.setQueryData(KEY, previous => previous && {
+      ...previous,
+      rows: previous.rows.filter(item => item.key !== row.key),
+      sources: previous.sources.map(source => routeKey(source.route) === routeKey(row.route)
+        ? { ...source, stored: source.stored?.filter(session => session.id !== row.id) }
+        : source),
+    });
+    void queryClient.invalidateQueries({ queryKey: KEY });
+    host.notify({ kind: 'success', message: 'Rail: Session archived' });
+  } catch (error) {
+    host.notify({ kind: 'error', message: `Rail: Could not archive session: ${error.message || error}` });
+  } finally {
+    archiving.delete(row.key);
+  }
+}
 function onRailKeyDown(event) {
   const { currentTarget: list, key } = event;
   const prefix = vimPrefixes.get(list);
@@ -291,11 +323,15 @@ function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusCo
     }, children: rows.map(row => {
       const current = row.id === focusedId && focusedOwner?.connectionId === (row.route.connectionId || 'local') && focusedOwner.profile === row.route.profile;
       const cacheCold = Number.isFinite(row.cacheWarmUntil) && row.cacheWarmUntil * 1000 <= Date.now();
-      return jsx('li', { children: jsxs('button', { type: 'button', className: 'rail-session-row', 'data-rail-cache-cold': cacheCold ? '' : undefined, 'aria-current': current ? 'true' : undefined, style: rowStyle, onClick: () => open(row), onKeyDown: event => {
-        if (event.key !== 'Enter' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent?.isComposing) return;
+      return jsx('li', { children: jsxs('button', { type: 'button', className: 'rail-session-row', 'aria-keyshortcuts': 'E', 'data-rail-cache-cold': cacheCold ? '' : undefined, 'aria-current': current ? 'true' : undefined, style: rowStyle, onClick: () => open(row), onKeyDown: event => {
+        if ((event.key !== 'Enter' && event.key !== 'e') || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent?.isComposing) return;
         event.preventDefault();
         event.stopPropagation();
-        if (!event.repeat) open(row, focusComposer);
+        const list = event.currentTarget?.closest('.rail-session-list');
+        if (list) vimPrefixes.delete(list);
+        if (event.repeat) return;
+        if (event.key === 'Enter') open(row, focusComposer);
+        else if (list) return archiveRow(row, event.currentTarget, list);
       }, children: [
       jsxs('span', { style: { gridColumn: '1 / -1', display: 'flex', alignItems: 'flex-start', gap: 6, paddingRight: 18, minWidth: 0, overflowWrap: 'anywhere' }, children: [
         jsx(ProfileIcon, { route: row.route, size: 18, tooltip: profileLabel(row.route, gatewayLabels) }),
@@ -389,7 +425,7 @@ export default {
       ctx.register({ id, area: KEYBINDS_AREA, data: { id: `rail.${id}`, label, category: 'view', defaults: [], run: () => moveRailFocus(direction) } });
     }
     let pending = false;
-    for (const type of ['message.start', 'message.complete', 'session.started', 'session.updated', 'session.closed', 'approval.request', 'approval.settled', 'clarify.request', 'gateway.ready']) {
+    for (const type of ['message.start', 'message.complete', 'session.started', 'session.updated', 'session.closed', 'session.deleted', 'approval.request', 'approval.settled', 'clarify.request', 'gateway.ready']) {
       ctx.onEvent(type, () => {
         if (pending) return;
         pending = true;
