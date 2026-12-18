@@ -180,6 +180,7 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
     for (const button of rowButtons) {
       assert.equal(button.props.children.at(-1).props.style.position, 'absolute');
       assert.equal(button.props.children.at(-1).props.style.right, 4);
+      assert.equal(button.props.children.at(-1).props.style.transform, 'scale(1.5)');
     }
   }
   sources[1].stored.push(session('east', 1));

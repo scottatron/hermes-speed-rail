@@ -144,7 +144,7 @@ function Rail({ compact = false, excluded, saveExcluded }) {
         row.description && jsx('span', { style: muted, children: row.description }),
       ] }),
       jsx('span', { style: { ...muted, flexShrink: 0, fontSize: 12 }, children: row.activity ? jsx('time', { dateTime: new Date(row.activity).toISOString(), children: time(row.activity) }) : 'Time unknown' }),
-      jsx('span', { style: { position: 'absolute', right: 4, top: 10, width: 10, height: 18, display: 'grid', placeItems: 'center' }, children:
+      jsx('span', { style: { position: 'absolute', right: 4, top: 10, width: 10, height: 18, display: 'grid', placeItems: 'center', transform: 'scale(1.5)' }, children:
         sdk.SessionStatusDot && row.route.primary === true && row.status !== 'Stale' && !ambiguousIds.has(row.id)
           ? jsx(sdk.SessionStatusDot, { storedSessionId: row.id })
           : jsx(StateBadge, { status: row.status, unread: row.unread }),
