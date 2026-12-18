@@ -185,7 +185,7 @@ function moveRailFocus(direction) {
   const next = current < 0 ? (direction > 0 ? 0 : rows.length - 1) : current + direction;
   rows[next]?.focus();
 }
-function Rail({ compact = false, excluded, saveExcluded, focus }) {
+function Rail({ compact = false, excluded, saveExcluded, focus, listRef }) {
   const q = useQuery({ queryKey: KEY, queryFn: () => load(queryClient.getQueryData(KEY)?.sources), refetchInterval: 15000, retry: false });
   const focusedId = useValue(focus.id);
   const focusedOwner = useValue(focus.owner);
@@ -230,7 +230,7 @@ function Rail({ compact = false, excluded, saveExcluded, focus }) {
     q.isError && jsx('p', { role: 'status', style: muted, children: q.data ? 'Refresh failed; showing the previous snapshot.' : 'Could not load gateway connections.' }),
     down.length > 0 && jsx('p', { role: 'status', style: muted, children: `Unavailable: ${down.join(', ')}` }),
     !rows.length && !q.isPending && !q.isError && jsx('p', { style: muted, children: profiles.length && !selected.length ? 'Select a profile to see its sessions.' : 'No recent sessions available.' }),
-    jsx('ul', { className: 'rail-session-list', 'aria-label': 'Recent sessions', tabIndex: rows.length ? 0 : undefined, style: { listStyle: 'none', padding: 0, margin: 0 }, onKeyDown: event => {
+    jsx('ul', { ref: listRef, className: 'rail-session-list', 'aria-label': 'Recent sessions', tabIndex: rows.length ? 0 : -1, style: { listStyle: 'none', padding: 0, margin: 0 }, onKeyDown: event => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
       event.preventDefault();
       event.stopPropagation();
@@ -282,9 +282,26 @@ export default {
       owner: host.state?.focusedSessionOwner ?? atom(null),
     };
     ctx.register({ id: 'dock', area: 'panes', title: 'Rail', data: { placement: 'right', width: '320px', dock: { pane: 'workspace', pos: 'right' } }, render: () => jsx(Rail, { compact: true, excluded, saveExcluded, focus }) });
-    ctx.register({ id: 'page', area: ROUTES_AREA, data: { path: PATH }, render: () => jsx(Rail, { excluded, saveExcluded, focus }) });
+    let focusOnOpen = false;
+    const listRef = list => {
+      if (list && focusOnOpen) {
+        focusOnOpen = false;
+        list.focus();
+      }
+    };
+    const focusRail = () => ctx.setTimeout(() => {
+      // Wait for the command palette to release its focus trap.
+      const list = Array.from(document.querySelectorAll('.rail-session-list')).find(node => node.getClientRects().length && !node.closest('[inert]'));
+      if (list) list.focus();
+      else {
+        focusOnOpen = true;
+        run();
+      }
+    }, 0);
+    ctx.register({ id: 'page', area: ROUTES_AREA, data: { path: PATH }, render: () => jsx(Rail, { excluded, saveExcluded, focus, listRef }) });
     ctx.register({ id: 'nav', area: SIDEBAR_NAV_AREA, data: { path: PATH, label: 'Rail', codicon: 'timeline-view-icon' } });
     ctx.register({ id: 'open', area: PALETTE_AREA, data: { id: 'rail.open', label: 'Open Rail', keywords: ['activity', 'timeline', 'sessions'], run } });
+    ctx.register({ id: 'focus', area: PALETTE_AREA, data: { id: 'rail.focus', label: 'Focus Rail', keywords: ['activity', 'timeline', 'keyboard'], run: focusRail } });
     for (const [id, label, direction] of [['previous', 'Rail: Move Up', -1], ['next', 'Rail: Move Down', 1]]) {
       ctx.register({ id, area: KEYBINDS_AREA, data: { id: `rail.${id}`, label, category: 'view', defaults: [], run: () => moveRailFocus(direction) } });
     }

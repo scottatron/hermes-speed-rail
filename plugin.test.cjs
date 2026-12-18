@@ -162,8 +162,8 @@ test('registers the Rail route, sidebar link, and working palette action', () =>
   const { plugin } = loadPlugin({ navigate: path => navigations.push(path) }, { atom: value => ({ get: () => value }) });
   plugin.register({ register: entry => registrations.push(entry), onEvent() {}, storage: new Map() });
   assert.equal(plugin.id, 'rail');
-  const byArea = new Map(registrations.map(entry => [entry.area, entry]));
-  assert.equal(registrations.length, 6);
+  const byArea = new Map(registrations.filter(entry => entry.id !== 'focus').map(entry => [entry.area, entry]));
+  assert.equal(registrations.length, 7);
   const dock = byArea.get('panes');
   assert.equal(dock.title, 'Rail');
   assert.equal(dock.data.placement, 'right');
@@ -177,6 +177,28 @@ test('registers the Rail route, sidebar link, and working palette action', () =>
   assert.equal(action.id, 'rail.open');
   action.run();
   assert.deepEqual(navigations, ['/rail']);
+});
+
+test('Focus Rail focuses a visible feed or opens the Rail page', () => {
+  const entries = [];
+  const navigations = [];
+  const doc = { querySelectorAll: () => [list] };
+  let visible = true;
+  let focused = false;
+  const list = { getClientRects: () => visible ? [{}] : [], closest: () => null, focus: () => { focused = true; } };
+  const { plugin } = loadPlugin({ navigate: path => navigations.push(path) }, { jsx: (type, props) => ({ type, props }), atom: value => ({ get: () => value }), document: doc });
+  plugin.register({ register: entry => entries.push(entry), onEvent() {}, storage: new Map(), setTimeout: fn => fn() });
+  const command = entries.find(entry => entry.area === areas.PALETTE_AREA && entry.data.id === 'rail.focus');
+  assert.equal(command.data.label, 'Focus Rail');
+  command.data.run();
+  assert.equal(focused, true);
+  assert.deepEqual(navigations, []);
+  visible = false;
+  focused = false;
+  command.data.run();
+  assert.deepEqual(navigations, ['/rail']);
+  entries.find(entry => entry.id === 'page').render().props.listRef(list);
+  assert.equal(focused, true);
 });
 
 test('Rail keyboard actions move focus without opening sessions or leaving the feed', () => {
