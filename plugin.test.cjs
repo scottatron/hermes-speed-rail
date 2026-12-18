@@ -163,7 +163,7 @@ test('registers the Rail route, sidebar link, and working palette action', () =>
   plugin.register({ register: entry => registrations.push(entry), onEvent() {}, storage: new Map() });
   assert.equal(plugin.id, 'rail');
   const byArea = new Map(registrations.filter(entry => entry.id !== 'focus').map(entry => [entry.area, entry]));
-  assert.equal(registrations.length, 7);
+  assert.equal(registrations.length, 8);
   const dock = byArea.get('panes');
   assert.equal(dock.title, 'Rail');
   assert.equal(dock.data.placement, 'right');
@@ -191,7 +191,10 @@ test('Focus Rail jumps to the first session in a visible or newly opened feed', 
   plugin.register({ register: entry => entries.push(entry), onEvent() {}, storage: new Map(), setTimeout: fn => fn() });
   const command = entries.find(entry => entry.area === areas.PALETTE_AREA && entry.data.id === 'rail.focus');
   assert.equal(command.data.label, 'Focus Rail');
-  command.data.run();
+  const keybind = entries.find(entry => entry.area === areas.KEYBINDS_AREA && entry.data.id === 'rail.focus');
+  assert.equal(keybind?.data.run, command.data.run);
+  assert.equal(keybind.data.defaults.length, 0);
+  keybind.data.run();
   assert.equal(focused, 'first');
   assert.deepEqual(navigations, []);
   visible = false;

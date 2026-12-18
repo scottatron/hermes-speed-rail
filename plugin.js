@@ -316,6 +316,7 @@ export default {
     ctx.register({ id: 'nav', area: SIDEBAR_NAV_AREA, data: { path: PATH, label: 'Rail', codicon: 'timeline-view-icon' } });
     ctx.register({ id: 'open', area: PALETTE_AREA, data: { id: 'rail.open', label: 'Open Rail', keywords: ['activity', 'timeline', 'sessions'], run } });
     ctx.register({ id: 'focus', area: PALETTE_AREA, data: { id: 'rail.focus', label: 'Focus Rail', keywords: ['activity', 'timeline', 'keyboard'], run: focusRail } });
+    ctx.register({ id: 'focus-keybind', area: KEYBINDS_AREA, data: { id: 'rail.focus', label: 'Focus Rail', category: 'view', defaults: [], run: focusRail } });
     for (const [id, label, direction] of [['previous', 'Rail: Move Up', -1], ['next', 'Rail: Move Down', 1]]) {
       ctx.register({ id, area: KEYBINDS_AREA, data: { id: `rail.${id}`, label, category: 'view', defaults: [], run: () => moveRailFocus(direction) } });
     }
