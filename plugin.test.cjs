@@ -172,8 +172,11 @@ test('keeps healthy history and persisted-only rows during a partial outage', as
 test('registers the Rail route, sidebar link, and working palette action', () => {
   const registrations = [];
   const navigations = [];
-  const { plugin } = loadPlugin({ navigate: path => navigations.push(path) }, { atom: value => ({ get: () => value }) });
-  plugin.register({ register: entry => registrations.push(entry), onEvent() {}, storage: new Map() });
+  const revealed = [];
+  const { plugin } = loadPlugin({ navigate: path => navigations.push(path), revealPane: id => revealed.push(id) }, {
+    atom: value => ({ get: () => value }), jsx: (type, props) => ({ type, props }),
+  });
+  plugin.register({ register: entry => registrations.push(entry), onEvent() {}, storage: new Map(), setTimeout: fn => fn() });
   assert.equal(plugin.id, 'rail');
   assert.equal(plugin.name, 'Speed Rail');
   const byArea = new Map(registrations.filter(entry => entry.id !== 'focus').map(entry => [entry.area, entry]));
@@ -192,18 +195,24 @@ test('registers the Rail route, sidebar link, and working palette action', () =>
   assert.equal(action.id, 'rail.open');
   assert.equal(action.label, 'Open Speed Rail');
   action.run();
-  assert.deepEqual(navigations, ['/rail']);
+  assert.deepEqual(navigations, []);
+  assert.deepEqual(revealed, ['rail:dock']);
+  const redirect = byArea.get(areas.ROUTES_AREA).render();
+  assert.equal(redirect.props.hidden, true);
+  redirect.props.ref({ isConnected: true });
+  assert.deepEqual(navigations, ['/']);
+  assert.deepEqual(revealed, ['rail:dock', 'rail:dock']);
 });
 
 test('Focus Rail prefers the selected session and falls back to the first row', () => {
   const entries = [];
   const navigations = [];
   const doc = { querySelectorAll: () => [list] };
-  let visible = true;
+
   let focused;
   const first = { focus: () => { focused = 'first'; } };
   let selected = { focus: () => { focused = 'selected'; } };
-  const list = { getClientRects: () => visible ? [{}] : [], closest: () => null, querySelector: selector => selector.includes('aria-current') ? selected : first, focus: () => { focused = 'list'; } };
+  const list = { getClientRects: () => [{}], closest: () => null, querySelector: selector => selector.includes('aria-current') ? selected : first, focus: () => { focused = 'list'; } };
   const { plugin } = loadPlugin({ navigate: path => navigations.push(path) }, { jsx: (type, props) => ({ type, props }), atom: value => ({ get: () => value }), document: doc });
   plugin.register({ register: entry => entries.push(entry), onEvent() {}, storage: new Map(), setTimeout: fn => fn() });
   const command = entries.find(entry => entry.area === areas.PALETTE_AREA && entry.data.id === 'rail.focus');
@@ -216,20 +225,14 @@ test('Focus Rail prefers the selected session and falls back to the first row', 
   keybind.data.run();
   assert.equal(focused, 'first');
   assert.deepEqual(navigations, []);
-  visible = false;
-  focused = false;
-  command.data.run();
-  assert.deepEqual(navigations, ['/rail']);
-  entries.find(entry => entry.id === 'page').render().props.listRef(list);
-  assert.equal(focused, 'first');
+
 });
 
 test('Focus Rail shortcut toggles between the chosen row and the composer', () => {
   const entries = [], actions = [], navigations = [];
   const composer = { closest: () => null };
   const doc = { activeElement: composer, querySelectorAll: () => [list] };
-  let fullPage = false;
-  const list = { getClientRects: () => [{}], closest: () => null, querySelector: () => row, hasAttribute: name => fullPage && name === 'data-rail-page' };
+  const list = { getClientRects: () => [{}], closest: () => null, querySelector: () => row };
   const row = { closest: selector => selector === '.rail-session-list' ? list : null, focus: () => { doc.activeElement = row; } };
   const { plugin } = loadPlugin({ navigate: path => navigations.push(path) }, { atom: value => ({ get: () => value }), document: doc });
   plugin.register({ register: entry => entries.push(entry), onEvent() {}, storage: new Map(), setTimeout: fn => fn(),
@@ -241,15 +244,10 @@ test('Focus Rail shortcut toggles between the chosen row and the composer', () =
   assert.equal(doc.activeElement, composer);
   assert.deepEqual(actions, ['composer.focus']);
   assert.deepEqual(navigations, []);
-  fullPage = true;
-  shortcut();
-  assert.equal(doc.activeElement, row);
-  shortcut();
-  assert.equal(doc.activeElement, composer);
-  assert.deepEqual(navigations, ['/']);
+
 });
 
-test('Focus Rail reveals the docked tab before considering the workspace page', () => {
+test('Focus Rail reveals the docked tab without navigating', () => {
   const entries = [];
   const timers = [];
   const revealed = [];
@@ -326,8 +324,8 @@ test('focused Rail list supports Vim motions without leaking prefixes across blu
     atom: value => ({ get: () => value }), useValue: atom => atom.get(), useQuery: () => ({}),
   });
   plugin.register({ register: entry => entries.push(entry), onEvent() {}, storage: new Map() });
-  for (const id of ['dock', 'page']) {
-    const view = entries.find(entry => entry.id === id).render();
+  {
+    const view = entries.find(entry => entry.id === 'dock').render();
     const feed = view.type(view.props).props.children;
     const handlers = feed.props.children.find(node => node?.type === 'ul').props;
     const press = (key, expected, modifiers = {}, handled = true) => {
@@ -434,7 +432,7 @@ test('e archives only the focused routed session and advances after confirmation
   assert.equal(requests.length, 4);
 });
 
-test('profile icon buttons filter both Rail views and preserve the selection on reload', async () => {
+test('profile icon buttons filter Rail and preserve the selection on reload', async () => {
   const sources = ['east', 'west'].map(id => ({ route: { ...route(id), primary: id === 'east' }, stored: [{ ...session(id, 1), last_activity_description: id === 'east' ? 'Starting new turn' : 'Checking release notes' }], stale: id === 'west' }));
   const element = (type, props) => ({ type, props });
   const storage = new Map();
@@ -477,18 +475,16 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   assert.equal(coldRows('dock'), 0);
   sources[0].cacheDeadlines = new Map([['east', 0]]);
   assert.equal(coldRows('dock'), 1);
-  assert.equal(coldRows('page'), 1);
+
   delete sources[0].cacheDeadlines;
   const current = view => find(render(view), node => node.props['aria-current'] === 'true');
   assert.equal(current('dock').length, 1);
   focus.owner = { connectionId: 'west', profile: 'default' };
-  assert.equal(current('page').length, 0);
+  assert.equal(current('dock').length, 0);
   focus.id = 'west';
-  assert.equal(current('page').length, 1);
+  assert.equal(current('dock').length, 1);
   assert.equal(find(render('dock'), node => node.type === 'button' && /^(Refresh|Refreshing…)$/.test(node.props.children)).length, 0);
-  for (const view of ['dock', 'page']) {
-    assert.equal(find(render(view), node => typeof node.props.children === 'string' && /newest first/i.test(node.props.children)).length, 0);
-  }
+  assert.equal(find(render('dock'), node => typeof node.props.children === 'string' && /newest first/i.test(node.props.children)).length, 0);
   assert.equal(find(render('dock'), node => node.props.children === 'Profiles 2/2').length, 0);
   const options = toggles(render('dock'));
   assert.equal(options.length, 2);
@@ -526,8 +522,8 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   for (const marker of ['data-rail-working', 'data-rail-background', 'border-dashed', '.rail-run-orbit', 'prefers-reduced-motion', 'data-rail-read', 'grayscale(1)', '[class~="size-1"]']) {
     assert.ok(spinnerCss.includes(marker), marker);
   }
-  for (const view of ['dock', 'page']) {
-    const rowButtons = find(expand(render(view)), node => node.type === 'li').map(row => row.props.children);
+  {
+    const rowButtons = find(expand(render('dock')), node => node.type === 'li').map(row => row.props.children);
     assert.equal(rowButtons.length, 2);
     for (const button of rowButtons) {
       const statusText = button.props.children.at(-2);
@@ -558,15 +554,15 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   sources[1].stored.pop();
   options[1].props.onClick();
   assert.equal(current('dock').length, 0);
-  assert.equal(toggles(render('page'))[1].props['aria-pressed'], false);
-  assert.equal(toggles(render('page'))[1].props.style.border, '1px solid transparent');
-  assert.equal(rows(render('page')), 1);
-  assert.equal(find(render('page'), node => node.props.children === 'Unavailable: default · Talaria').length, 0);
+  assert.equal(toggles(render('dock'))[1].props['aria-pressed'], false);
+  assert.equal(toggles(render('dock'))[1].props.style.border, '1px solid transparent');
+  assert.equal(rows(render('dock')), 1);
+  assert.equal(find(render('dock'), node => node.props.children === 'Unavailable: default · Talaria').length, 0);
   assert.equal(rows(mount()('dock')), 1);
   toggles(render('dock'))[0].props.onClick();
-  assert.equal(rows(render('page')), 0);
-  assert.equal(find(render('page'), node => node.props.children === 'Include all').length, 0);
-  for (const toggle of toggles(render('page'))) toggle.props.onClick();
+  assert.equal(rows(render('dock')), 0);
+  assert.equal(find(render('dock'), node => node.props.children === 'Include all').length, 0);
+  for (const toggle of toggles(render('dock'))) toggle.props.onClick();
   assert.equal(rows(render('dock')), 2);
   const selected = current('dock')[0];
   const event = { key: 'Enter', preventDefault() { this.prevented = true; }, stopPropagation() {} };

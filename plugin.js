@@ -336,7 +336,7 @@ function onRailKeyDown(event) {
     moveRailFocus(key === 'k' || key === 'ArrowUp' ? -1 : 1, count);
   }
 }
-function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusComposer }) {
+function Rail({ excluded, saveExcluded, focus, focusComposer }) {
   const q = useQuery({ queryKey: KEY, queryFn: () => {
     const previous = queryClient.getQueryData(KEY);
     return load(previous?.sources, previous?.gatewayLabels);
@@ -360,9 +360,9 @@ function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusCo
     ids.add(id);
   }
   const down = selected.filter(s => s.stale).map(s => profileLabel(s.route, gatewayLabels));
-  return jsx('div', { style: { height: '100%', overflowY: 'auto' }, children: jsxs('section', { className: 'rail-feed', style: { '--rail-card-texture': chatsCardTexture(), width: '100%', maxWidth: '960px', marginInline: 'auto', boxSizing: 'border-box', padding: compact ? '8px 12px' : '16px 22px' }, children: [
+  return jsx('div', { style: { height: '100%', overflowY: 'auto' }, children: jsxs('section', { className: 'rail-feed', style: { '--rail-card-texture': chatsCardTexture(), width: '100%', maxWidth: '960px', marginInline: 'auto', boxSizing: 'border-box', padding: '8px 12px' }, children: [
     jsx('style', { children: STATUS_MOTION_CSS }),
-    !compact && jsx('h1', { style: { fontSize: 20, fontWeight: 600, marginBottom: 12 }, children: NAME }),
+
     profiles.length > 0 && jsx('div', { role: 'group', 'aria-label': 'Filter by profile', style: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 12 }, children: profiles.map(source => {
         const { route } = source;
         const key = routeKey(route);
@@ -387,7 +387,7 @@ function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusCo
     !rows.length && !q.isPending && !q.isError && jsx('p', { style: muted, children: profiles.length && !selected.length ? 'Select a profile to see its sessions.' : 'No recent sessions available.' }),
     // Like Desktop's remote screen, claim bare keys before type-to-focus and
     // opt out of terminal close routing. This applies only while Rail has focus.
-    jsx('ul', { ref: listRef, className: 'rail-session-list', 'aria-label': 'Recent sessions', 'data-rail-page': compact ? undefined : '', 'data-terminal': '', 'data-remote-screen': '', tabIndex: rows.length ? 0 : -1, style: { listStyle: 'none', padding: 0, margin: 0 }, onKeyDown: onRailKeyDown, onBlur: event => {
+    jsx('ul', { className: 'rail-session-list', 'aria-label': 'Recent sessions', 'data-terminal': '', 'data-remote-screen': '', tabIndex: rows.length ? 0 : -1, style: { listStyle: 'none', padding: 0, margin: 0 }, onKeyDown: onRailKeyDown, onBlur: event => {
       if (!event.currentTarget.contains(event.relatedTarget)) vimPrefixes.delete(event.currentTarget);
     }, children: rows.map(row => {
       const current = row.id === focusedId && focusedOwner?.connectionId === (row.route.connectionId || 'local') && focusedOwner.profile === row.route.profile;
@@ -429,7 +429,25 @@ function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusCo
 export default {
   id: 'rail', name: NAME, description: 'A flat, live timeline of sessions across profiles and gateways.',
   register(ctx) {
-    const run = () => host.navigate(PATH);
+    const run = () => {
+      if (typeof host.revealPane !== 'function') {
+        host.notify?.({ kind: 'error', message: `Open ${NAME} from its dock tab on this version of Desktop.` });
+        return false;
+      }
+      host.undismissPane?.(DOCK_ID);
+      host.revealPane(DOCK_ID);
+      return true;
+    };
+    // Sidebar contributions can only navigate to a route. Keep /rail as an
+    // entry point, but mount no feed there: return to Chats and reveal the dock.
+    const openFromSidebar = node => {
+      if (!node) return;
+      ctx.setTimeout(() => {
+        if (!node.isConnected) return;
+        host.navigate('/');
+        run();
+      }, 0);
+    };
     const filterKey = 'excludedProfiles';
     const saved = ctx.storage.get(filterKey, []);
     const excluded = atom(Array.isArray(saved) ? saved : []);
@@ -442,34 +460,24 @@ export default {
       owner: host.state?.focusedSessionOwner ?? atom(null),
     };
     const focusComposer = () => ctx.runAction?.('composer.focus');
-    ctx.register({ id: 'dock', area: 'panes', title: NAME, data: { placement: 'right', width: '320px', dock: { pane: 'workspace', pos: 'right' } }, render: () => jsx(Rail, { compact: true, excluded, saveExcluded, focus, focusComposer }) });
-    let focusOnOpen = false;
+    ctx.register({ id: 'dock', area: 'panes', title: NAME, data: { placement: 'right', width: '320px', dock: { pane: 'workspace', pos: 'right' } }, render: () => jsx(Rail, { excluded, saveExcluded, focus, focusComposer }) });
     const focusSession = list => (list.querySelector('.rail-session-row[aria-current="true"]') || list.querySelector('.rail-session-row') || list).focus();
-    const listRef = list => {
-      if (list && focusOnOpen) {
-        focusOnOpen = false;
-        focusSession(list);
-      }
-    };
+
     const visibleList = () => Array.from(document.querySelectorAll('.rail-session-list'))
       .find(node => node.getClientRects().length && !node.closest('[inert]'));
     const claimRailFocus = () => {
       const list = visibleList();
       if (list) return focusSession(list);
-      if (typeof host.revealPane === 'function') {
-        host.revealPane(DOCK_ID);
+      if (run()) {
         let checks = 40;
         const afterReveal = () => {
           const dock = visibleList();
           if (dock) focusSession(dock);
           else if (--checks > 0) ctx.setTimeout(afterReveal, 25);
-          else host.notify({ kind: 'error', message: `Could not focus the ${NAME} pane. Use Open ${NAME} to open the full page.` });
+          else host.notify({ kind: 'error', message: `Could not focus the ${NAME} dock tab.` });
         };
         ctx.setTimeout(afterReveal, 0);
-        return;
       }
-      focusOnOpen = true;
-      run();
     };
     const focusRail = () => {
       const palette = document.querySelector?.('[role="dialog"]:has([cmdk-root])') ?? document.activeElement?.closest('[role="dialog"]');
@@ -489,15 +497,9 @@ export default {
       const list = document.activeElement?.closest('.rail-session-list');
       if (!list) return focusRail();
       vimPrefixes.delete(list);
-      if (list.hasAttribute('data-rail-page')) {
-        // The workspace composer isn't visible on Rail's full-page route.
-        host.navigate('/');
-        ctx.setTimeout(focusComposer, 32);
-      } else {
-        focusComposer();
-      }
+      focusComposer();
     };
-    ctx.register({ id: 'page', area: ROUTES_AREA, data: { path: PATH }, render: () => jsx(Rail, { excluded, saveExcluded, focus, listRef, focusComposer }) });
+    ctx.register({ id: 'page', area: ROUTES_AREA, data: { path: PATH }, render: () => jsx('span', { hidden: true, ref: openFromSidebar }) });
     ctx.register({ id: 'nav', area: SIDEBAR_NAV_AREA, data: { path: PATH, label: NAME, codicon: 'history' } });
     ctx.register({ id: 'open', area: PALETTE_AREA, data: { id: 'rail.open', label: `Open ${NAME}`, keywords: ['activity', 'timeline', 'sessions'], run } });
     ctx.register({ id: 'focus', area: PALETTE_AREA, data: { id: 'rail.focus', label: FOCUS_LABEL, keywords: ['activity', 'timeline', 'keyboard'], run: focusRail } });
