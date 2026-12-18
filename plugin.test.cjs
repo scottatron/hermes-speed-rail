@@ -24,6 +24,7 @@ test('renders one Chats-style status dot with accessible text', () => {
   for (const [status, unread, label, color] of [
     ['Needs input', true, 'Needs input', 'var(--portal-status-attention, var(--ui-status-warning))'],
     ['Working', true, 'Working', 'var(--ui-accent)'],
+    ['Background task running', true, 'Background task running', 'transparent'],
     ['', true, 'Unread', 'var(--ui-success, var(--ui-accent))'],
     ['Stale', false, 'Stale', 'transparent'],
     ['Live status unavailable', true, 'Live status unavailable', 'transparent'],
@@ -33,6 +34,7 @@ test('renders one Chats-style status dot with accessible text', () => {
     assert.equal(dot.props['aria-label'], label);
     assert.equal(dot.props.style.backgroundColor, color);
     assert.equal(dot.props['data-rail-working'], label === 'Working' ? '' : undefined);
+    assert.equal(dot.props['data-rail-background'], label === 'Background task running' ? '' : undefined);
   }
 });
 
@@ -69,6 +71,29 @@ test('retains last-known rows as stale after a deadline and filters hidden/inter
   const result = await load([{ route: r, stored }]);
   assert.deepEqual(Array.from(result.rows, row => [row.id, row.status]), [['visible', 'Stale']]);
   assert.equal(result.sources[0].stale, true);
+});
+
+test('checks background work by runtime ID and keeps completed processes from looking active', async () => {
+  const r = route('talaria', 'julio');
+  const runtimeIds = [];
+  const { load } = loadPlugin({
+    profileRoutes: async () => [r],
+    listPersistedSessions: async () => ({ sessions: [{ id: 'first', unread: true }, { id: 'second' }, { id: 'third' }] }),
+    requestProfile: async (owner, method, params) => {
+      assert.equal(owner, r);
+      if (method === 'session.active_list') return { sessions: [
+        { id: 'runtime-a', session_key: 'first', status: 'idle' },
+        { id: 'runtime-b', session_key: 'second', status: 'idle' },
+        { id: 'runtime-c', session_key: 'third', status: 'waiting' },
+      ] };
+      assert.equal(method, 'process.list');
+      runtimeIds.push(params.session_id);
+      return { processes: [{ status: params.session_id === 'runtime-a' ? 'running' : 'exited' }] };
+    },
+  });
+  const { rows } = await load();
+  assert.deepEqual(runtimeIds, ['runtime-a', 'runtime-b']);
+  assert.deepEqual(Array.from(rows, row => row.status), ['Background task running', '', 'Needs input']);
 });
 
 test('keeps the same session ID distinct across gateways', () => {

@@ -6,6 +6,7 @@ import * as sdk from '@hermes/plugin-sdk';
 const PATH = '/rail';
 const KEY = ['rail', 'timeline'];
 const LIMIT = 75;
+const BACKGROUND = 'Background task running';
 const stamp = v => {
   if (!v) return 0;
   const n = Number(v);
@@ -14,14 +15,14 @@ const stamp = v => {
 const gateway = r => r.mode === 'local' ? 'Local' : r.connectionId || 'Local';
 export function timeline(sources) {
   const rows = new Map();
-  for (const { route, stored, live, stale } of sources) {
+  for (const { route, stored, live, stale, background } of sources) {
     const active = new Map((live || []).map(s => [s.session_key || s.id, s.status]));
     for (const s of stored || []) {
       if (!s.id || s.archived || s.hidden || s.is_internal_child) continue;
       const key = JSON.stringify([route.connectionId || 'local', route.profile, s.id]);
       const activity = Math.max(stamp(s.last_active), stamp(s.last_activity_at), stamp(s.started_at));
       const state = active.get(s.id);
-      const status = stale ? 'Stale' : state === 'waiting' ? 'Needs input' : state === 'working' || state === 'starting' ? 'Working' : !live ? 'Live status unavailable' : '';
+      const status = stale ? 'Stale' : state === 'waiting' ? 'Needs input' : state === 'working' || state === 'starting' ? 'Working' : background?.has(s.id) ? BACKGROUND : !live ? 'Live status unavailable' : '';
       const unread = !stale && s.unread === true;
       const folder = s.git_repo_root || s.cwd || '';
       const row = { key, id: s.id, route, activity, status, unread, folder, title: s.title || s.preview || 'Untitled session', description: s.last_activity_description || '', project: s.project_name || folder.split(/[\\/]/).filter(Boolean).at(-1) || 'No project' };
@@ -49,7 +50,20 @@ export async function load(previous = []) {
         deadline(Promise.resolve().then(() => host.listPersistedSessions(route, { profile, limit: LIMIT })).then(sessions), 8000),
         deadline(Promise.resolve().then(() => host.requestProfile(route, 'session.active_list', { profile }, 8000)).then(sessions), 9000),
       ]);
-      return { route, stored: stored.value ?? history.get(routeKey(route)), live: live.value, stale: stored.status === 'rejected' };
+      const background = new Set();
+      const visible = new Set(stored.value?.filter(s => !s.archived && !s.hidden && !s.is_internal_child).map(s => s.id));
+      const candidates = (live.value || []).filter(s => s.status === 'idle' && s.id && visible.has(s.session_key || s.id));
+      // A turn can be idle while a detached shell process is still running.
+      // Use the owning route and runtime ID, with a shared time budget per route.
+      const until = Date.now() + 2500;
+      for (let j = 0; j < candidates.length && Date.now() < until; j += 4) {
+        await Promise.allSettled(candidates.slice(j, j + 4).map(async s => {
+          const ms = Math.max(1, until - Date.now());
+          const result = await deadline(Promise.resolve().then(() => host.requestProfile(route, 'process.list', { session_id: s.id }, ms)), ms);
+          if (Array.isArray(result?.processes) && result.processes.some(p => p?.status === 'running')) background.add(s.session_key || s.id);
+        }));
+      }
+      return { route, stored: stored.value ?? history.get(routeKey(route)), live: live.value, background, stale: stored.status === 'rejected' };
     })));
   }
   return { sources, rows: timeline(sources) };
@@ -79,15 +93,15 @@ const STATUS_COLORS = {
 // Match the native dot's rendered variants; if they change, the dot still works.
 const STATUS_MOTION_CSS = `
 @keyframes rail-status-orbit { to { rotate: 1turn; } }
-.rail-status-slot:has([data-rail-working], [class~="bg-(--ui-accent)"][role="status"], [class~="border-(--ui-accent)"][role="status"], [class~="border-(--ui-text-tertiary)"][role="status"])::after {
+.rail-status-slot:has([data-rail-working], [data-rail-background], [class~="bg-(--ui-accent)"][role="status"], [class~="border-(--ui-accent)"][role="status"], [class~="border-(--ui-text-tertiary)"][role="status"])::after {
   content: ''; position: absolute; inset: 0; margin: auto; box-sizing: border-box; width: 11px; height: 11px;
   border: 1px solid transparent; border-top-color: var(--ui-accent); border-right-color: var(--ui-accent);
   border-radius: 50%; pointer-events: none; animation: rail-status-orbit 1s linear infinite;
 }
-.rail-status-slot:has([class~="border-dashed"][role="status"], [class~="border-(--ui-text-tertiary)"][role="status"])::after {
+.rail-status-slot:has([data-rail-background], [class~="border-dashed"][role="status"], [class~="border-(--ui-text-tertiary)"][role="status"])::after {
   border-right-color: transparent; animation-duration: 2s;
 }
-.rail-status-slot:has([class~="border-(--ui-text-tertiary)"][role="status"])::after {
+.rail-status-slot:has([data-rail-background], [class~="border-(--ui-text-tertiary)"][role="status"])::after {
   border-top-color: var(--ui-text-tertiary);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -104,6 +118,7 @@ function StateBadge({ status, unread }) {
   const dot = jsx('span', {
     role: 'img', 'aria-label': label, title: sdk.Tip ? undefined : label,
     'data-rail-working': label === 'Working' ? '' : undefined,
+    'data-rail-background': label === BACKGROUND ? '' : undefined,
     style: { display: 'inline-block', flex: 'none', boxSizing: 'border-box', width: size, height: size, marginInline: (10 - size) / 2, borderRadius: '50%', backgroundColor: color || 'transparent', border: color ? undefined : '1px solid var(--ui-text-secondary)' },
   });
   return sdk.Tip ? jsx(sdk.Tip, { label, children: dot }) : dot;
