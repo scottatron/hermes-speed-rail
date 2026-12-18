@@ -6,7 +6,7 @@ Rail uses the Desktop SDK and your existing gateway connections. It does not cre
 
 Click a profile icon above the feed to show or hide its sessions. A checkmark means the profile is included. Rail uses Hermes profile artwork in the filter and next to session titles, with initials on older Desktop versions. Profiles with the same name on different gateways can be toggled separately. The dock and full page share the saved filter. All profiles are included by default. This changes what Rail displays, not what it fetches.
 
-Tab into the session list or run **Focus Rail** from the command palette to jump to its first session. Press **↑** or **↓** to move between visible rows and **Enter** to open the focused session. In Desktop’s **Settings → Keyboard Shortcuts**, you can bind **Focus Rail**, **Rail: Move Up**, and **Rail: Move Down**. The up and down actions only move focus within Rail.
+Tab into the session list or run **Focus Rail** from the command palette to jump to the selected session, or the first row if no selection is visible. Press **↑** or **↓** to move between visible rows and **Enter** to open the focused session. In Desktop’s **Settings → Keyboard Shortcuts**, you can bind **Focus Rail**, **Rail: Move Up**, and **Rail: Move Down**. The up and down actions only move focus within Rail.
 
 ## Development
 

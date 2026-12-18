@@ -179,14 +179,15 @@ test('registers the Rail route, sidebar link, and working palette action', () =>
   assert.deepEqual(navigations, ['/rail']);
 });
 
-test('Focus Rail jumps to the first session in a visible or newly opened feed', () => {
+test('Focus Rail prefers the selected session and falls back to the first row', () => {
   const entries = [];
   const navigations = [];
   const doc = { querySelectorAll: () => [list] };
   let visible = true;
   let focused;
   const first = { focus: () => { focused = 'first'; } };
-  const list = { getClientRects: () => visible ? [{}] : [], closest: () => null, querySelector: () => first, focus: () => { focused = 'list'; } };
+  let selected = { focus: () => { focused = 'selected'; } };
+  const list = { getClientRects: () => visible ? [{}] : [], closest: () => null, querySelector: selector => selector.includes('aria-current') ? selected : first, focus: () => { focused = 'list'; } };
   const { plugin } = loadPlugin({ navigate: path => navigations.push(path) }, { jsx: (type, props) => ({ type, props }), atom: value => ({ get: () => value }), document: doc });
   plugin.register({ register: entry => entries.push(entry), onEvent() {}, storage: new Map(), setTimeout: fn => fn() });
   const command = entries.find(entry => entry.area === areas.PALETTE_AREA && entry.data.id === 'rail.focus');
@@ -194,6 +195,9 @@ test('Focus Rail jumps to the first session in a visible or newly opened feed', 
   const keybind = entries.find(entry => entry.area === areas.KEYBINDS_AREA && entry.data.id === 'rail.focus');
   assert.equal(keybind?.data.run, command.data.run);
   assert.equal(keybind.data.defaults.length, 0);
+  keybind.data.run();
+  assert.equal(focused, 'selected');
+  selected = null;
   keybind.data.run();
   assert.equal(focused, 'first');
   assert.deepEqual(navigations, []);
