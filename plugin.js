@@ -75,6 +75,7 @@ function ProfileIcon({ route, size, tooltip = false }) {
   const color = profileColor?.(route.profile) || 'var(--ui-accent)';
   const icon = jsx('span', {
     'aria-hidden': true,
+    className: 'rail-profile-icon',
     title: tooltip && !sdk.Tip ? profileLabel(route) : undefined,
     style: { display: 'inline-grid', placeItems: 'center', width: size, height: size, flex: 'none', borderRadius: '50%', color, background: AgentOrb ? undefined : profileColorSoft?.(color, 22) || 'var(--ui-stroke-secondary)', fontSize: size <= 18 ? 10 : 12, fontWeight: 700 },
     children: AgentOrb
@@ -94,6 +95,7 @@ const STATUS_COLORS = {
 const workingMark = ':is([data-rail-working], [class~="bg-(--ui-accent)"][role="status"], [class~="border-(--ui-accent)"][role="status"]:not([class~="border-dashed"]))';
 const jobMark = ':is([data-rail-background], [class~="border-(--ui-text-tertiary)"][role="status"])';
 const subagentMark = '[class~="border-dashed"][class~="border-(--ui-accent)"][role="status"]';
+const readMark = ':is([data-rail-read], [class~="size-1"][aria-hidden="true"])';
 const STATUS_MOTION_CSS = `
 @keyframes rail-status-orbit { to { rotate: 1turn; } }
 .rail-run-spinner, .rail-run-orbit, .rail-run-label { display: none; }
@@ -108,6 +110,8 @@ const STATUS_MOTION_CSS = `
 .rail-session-row:has(.rail-status-slot ${subagentMark}) :is(.rail-run-orbit, .rail-run-subagents) { display: inline-block; }
 .rail-session-row:has(.rail-status-slot :is(${workingMark}, ${jobMark}, ${subagentMark})) .rail-row-age { display: none; }
 .rail-status-slot:has(:is(${workingMark}, ${jobMark}, ${subagentMark})) > .rail-status-original { opacity: 0; }
+.rail-session-row:has(.rail-status-slot ${readMark}) :is(.rail-row-copy, .rail-row-age) { opacity: 0.68; }
+.rail-session-row:has(.rail-status-slot ${readMark}) .rail-profile-icon { filter: grayscale(1); }
 @media (prefers-reduced-motion: reduce) {
   :is(.rail-run-spinner, .rail-run-orbit) { animation: none; }
 }
@@ -134,6 +138,7 @@ function StateBadge({ status, unread }) {
     role: 'img', 'aria-label': label, title: sdk.Tip ? undefined : label,
     'data-rail-working': label === 'Working' ? '' : undefined,
     'data-rail-background': label === BACKGROUND ? '' : undefined,
+    'data-rail-read': label === 'Idle' ? '' : undefined,
     style: { display: 'inline-block', flex: 'none', boxSizing: 'border-box', width: size, height: size, marginInline: (10 - size) / 2, borderRadius: '50%', backgroundColor: color || 'transparent', border: color ? undefined : '1px solid var(--ui-text-secondary)' },
   });
   return sdk.Tip ? jsx(sdk.Tip, { label, children: dot }) : dot;
@@ -193,7 +198,7 @@ function Rail({ compact = false, excluded, saveExcluded, focus }) {
       const current = row.id === focusedId && focusedOwner?.connectionId === (row.route.connectionId || 'local') && focusedOwner.profile === row.route.profile;
       const style = { ...rowStyle, ...(compact ? { flexDirection: 'column', gap: 4 } : {}), ...(current ? { backgroundColor: 'var(--ui-row-active-background)' } : {}) };
       return jsx('li', { children: jsxs('button', { type: 'button', className: 'rail-session-row', 'aria-current': current ? 'true' : undefined, style, onClick: () => open(row), children: [
-      jsxs('span', { style: { display: 'grid', gap: 3, minWidth: 0, overflowWrap: 'anywhere' }, children: [
+      jsxs('span', { className: 'rail-row-copy', style: { display: 'grid', gap: 3, minWidth: 0, overflowWrap: 'anywhere' }, children: [
         jsxs('span', { style: { display: 'flex', alignItems: 'flex-start', gap: 6 }, children: [
           jsx(ProfileIcon, { route: row.route, size: 18, tooltip: true }),
           jsx('strong', { children: row.title }),

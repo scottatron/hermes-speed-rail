@@ -35,6 +35,7 @@ test('renders one Chats-style status dot with accessible text', () => {
     assert.equal(dot.props.style.backgroundColor, color);
     assert.equal(dot.props['data-rail-working'], label === 'Working' ? '' : undefined);
     assert.equal(dot.props['data-rail-background'], label === 'Background task running' ? '' : undefined);
+    assert.equal(dot.props['data-rail-read'], label === 'Idle' ? '' : undefined);
   }
 });
 
@@ -215,7 +216,7 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   sources[1].stale = true;
   delete sources[1].live;
   const spinnerCss = find(render('dock'), node => node.type === 'style').map(node => node.props.children).join('\n');
-  for (const marker of ['data-rail-working', 'data-rail-background', 'border-dashed', '.rail-run-orbit', 'prefers-reduced-motion']) {
+  for (const marker of ['data-rail-working', 'data-rail-background', 'border-dashed', '.rail-run-orbit', 'prefers-reduced-motion', 'data-rail-read', 'grayscale(1)', '[class~="size-1"]']) {
     assert.ok(spinnerCss.includes(marker), marker);
   }
   for (const view of ['dock', 'page']) {
