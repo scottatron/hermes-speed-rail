@@ -4,6 +4,8 @@ Rail is a Hermes Desktop plugin for watching recent session activity in one list
 
 Rail uses the Desktop SDK and your existing gateway connections. It does not create, archive, or edit sessions. The timeline is a recent-session snapshot, not an event log: it fetches up to 75 stored sessions per profile route and refreshes on gateway activity and every 15 seconds while open. Live status depends on what each gateway exposes. Project labels use the workspace folder or repository root when a project name is unavailable.
 
+Open **Profiles** in either Rail view and uncheck any profile you want to hide. Profiles with the same name on different gateways can be toggled separately. The dock and full page share the saved filter. All profiles are included by default; **Include all** resets the filter. This changes what Rail displays, not what it fetches.
+
 ## Development
 
 Run `node --check plugin.js` to check syntax. Rail is a standalone Desktop plugin with no build step; the SDK is supplied by Hermes Desktop at runtime.

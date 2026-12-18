@@ -100,8 +100,8 @@ test('keeps healthy history and persisted-only rows during a partial outage', as
 test('registers the Rail route, sidebar link, and working palette action', () => {
   const registrations = [];
   const navigations = [];
-  const { plugin } = loadPlugin({ navigate: path => navigations.push(path) });
-  plugin.register({ register: entry => registrations.push(entry), onEvent() {} });
+  const { plugin } = loadPlugin({ navigate: path => navigations.push(path) }, { atom: value => ({ get: () => value }) });
+  plugin.register({ register: entry => registrations.push(entry), onEvent() {}, storage: new Map() });
   assert.equal(plugin.id, 'rail');
   const byArea = new Map(registrations.map(entry => [entry.area, entry]));
   assert.equal(registrations.length, 4);
@@ -118,4 +118,40 @@ test('registers the Rail route, sidebar link, and working palette action', () =>
   assert.equal(action.id, 'rail.open');
   action.run();
   assert.deepEqual(navigations, ['/rail']);
+});
+
+test('profile checkboxes filter both Rail views and preserve the selection on reload', () => {
+  const sources = ['east', 'west'].map(id => ({ route: route(id), stored: [session(id, 1)], stale: id === 'west' }));
+  const element = (type, props) => ({ type, props });
+  const storage = new Map();
+  const mount = () => {
+    const registrations = [];
+    const { plugin, timeline } = loadPlugin({}, {
+      jsx: element, jsxs: element,
+      atom: value => ({ get: () => value, set: next => { value = next; } }),
+      useValue: atom => atom.get(),
+      useQuery: () => ({ data: { sources, rows: timeline(sources) } }),
+    });
+    plugin.register({ register: entry => registrations.push(entry), onEvent() {}, storage });
+    return id => {
+      const view = registrations.find(entry => entry.id === id).render();
+      return view.type(view.props);
+    };
+  };
+  const find = (node, match) => Array.isArray(node) ? node.flatMap(child => find(child, match))
+    : node?.props ? [...(match(node) ? [node] : []), ...find(node.props.children, match)] : [];
+  const checkboxes = view => find(view, node => node.props.type === 'checkbox');
+  const rows = view => find(view, node => node.type === 'li').length;
+  const render = mount();
+  assert.equal(rows(render('dock')), 2);
+  const options = checkboxes(render('dock'));
+  assert.equal(options.length, 2);
+  options[1].props.onChange({ target: { checked: false } });
+  assert.equal(rows(render('page')), 1);
+  assert.equal(find(render('page'), node => node.props.children === 'Unavailable: default · west').length, 0);
+  assert.equal(rows(mount()('dock')), 1);
+  checkboxes(render('dock'))[0].props.onChange({ target: { checked: false } });
+  assert.equal(rows(render('page')), 0);
+  find(render('page'), node => node.props.children === 'Include all')[0].props.onClick();
+  assert.equal(rows(render('dock')), 2);
 });

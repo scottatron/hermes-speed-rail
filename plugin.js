@@ -1,5 +1,5 @@
 import { jsx, jsxs } from 'react/jsx-runtime';
-import { host, useQuery, queryClient, ROUTES_AREA, SIDEBAR_NAV_AREA, PALETTE_AREA } from '@hermes/plugin-sdk';
+import { host, atom, useValue, useQuery, queryClient, ROUTES_AREA, SIDEBAR_NAV_AREA, PALETTE_AREA } from '@hermes/plugin-sdk';
 
 // Routing pattern informed by the MIT-licensed Hermes Session Inbox.
 const PATH = '/rail';
@@ -75,18 +75,40 @@ function open(row) {
   Promise.resolve().then(() => host.openSession(row.id, { profile: row.route.targetProfile || row.route.profile, route: row.route }))
     .catch(error => host.notify({ kind: 'error', message: `Rail: ${error.message || error}` }));
 }
-function Rail({ compact = false }) {
+function Rail({ compact = false, excluded, saveExcluded }) {
   const q = useQuery({ queryKey: KEY, queryFn: () => load(queryClient.getQueryData(KEY)?.sources), refetchInterval: 15000, retry: false });
-  const rows = q.data?.rows || [];
-  const down = q.data?.sources.filter(s => s.stale).map(s => `${s.route.profile} · ${gateway(s.route)}`) || [];
+  const hidden = useValue(excluded);
+  const profiles = q.data?.sources || [];
+  const included = ({ route }) => !hidden.includes(routeKey(route));
+  const selected = profiles.filter(included);
+  const rows = (q.data?.rows || []).filter(included);
+  const down = selected.filter(s => s.stale).map(s => `${s.route.profile} · ${gateway(s.route)}`);
   return jsx('div', { style: { height: '100%', overflowY: 'auto' }, children: jsxs('section', { style: { width: '100%', maxWidth: '960px', marginInline: 'auto', boxSizing: 'border-box', padding: compact ? '8px 12px' : '16px 22px' }, children: [
     jsxs('header', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }, children: [
       jsxs('div', { children: [!compact && jsx('h1', { style: { fontSize: 20, fontWeight: 600 }, children: 'Rail' }), jsx('p', { style: muted, children: compact ? 'Newest first' : 'Session activity · newest first' })] }),
       jsx('button', { type: 'button', disabled: q.isFetching, onClick: () => q.refetch(), children: q.isFetching ? 'Refreshing…' : 'Refresh' }),
     ] }),
+    (profiles.length > 0 || hidden.length > 0) && jsxs('details', { style: { marginBottom: 12 }, children: [
+      jsx('summary', { style: { cursor: 'pointer' }, children: `Profiles (${selected.length}/${profiles.length})` }),
+      jsxs('div', { style: { display: 'grid', gap: 4, paddingBlock: 6 }, children: [
+        hidden.length > 0 && jsx('button', { type: 'button', style: { justifySelf: 'start' }, onClick: () => saveExcluded([]), children: 'Include all' }),
+        ...profiles.map(source => {
+          const { route } = source;
+          const key = routeKey(route);
+          return jsxs('label', { style: { display: 'flex', alignItems: 'baseline', gap: 6, overflowWrap: 'anywhere' }, children: [
+            jsx('input', { type: 'checkbox', checked: included(source), onChange: event => {
+              const next = excluded.get().filter(id => id !== key);
+              if (!event.target.checked) next.push(key);
+              saveExcluded(next);
+            } }),
+            jsx('span', { children: `${route.profile} · ${gateway(route)}` }),
+          ] }, key);
+        }),
+      ] }),
+    ] }),
     q.isError && jsx('p', { role: 'status', style: muted, children: q.data ? 'Refresh failed; showing the previous snapshot.' : 'Could not load gateway connections.' }),
     down.length > 0 && jsx('p', { role: 'status', style: muted, children: `Unavailable: ${down.join(', ')}` }),
-    !rows.length && !q.isPending && !q.isError && jsx('p', { style: muted, children: 'No recent sessions available.' }),
+    !rows.length && !q.isPending && !q.isError && jsx('p', { style: muted, children: profiles.length && !selected.length ? 'Select a profile to see its sessions.' : 'No recent sessions available.' }),
     jsx('ul', { 'aria-label': 'Recent sessions', style: { listStyle: 'none', padding: 0, margin: 0 }, children: rows.map(row => jsx('li', { children: jsxs('button', { type: 'button', style: compact ? { ...rowStyle, flexDirection: 'column', gap: 4 } : rowStyle, onClick: () => open(row), children: [
       jsxs('span', { style: { display: 'grid', gap: 3, minWidth: 0, overflowWrap: 'anywhere' }, children: [
         jsx('strong', { children: row.title }),
@@ -105,8 +127,15 @@ export default {
   id: 'rail', name: 'Rail', description: 'A flat, live timeline of sessions across profiles and gateways.',
   register(ctx) {
     const run = () => host.navigate(PATH);
-    ctx.register({ id: 'dock', area: 'panes', title: 'Rail', data: { placement: 'right', width: '320px', dock: { pane: 'workspace', pos: 'right' } }, render: () => jsx(Rail, { compact: true }) });
-    ctx.register({ id: 'page', area: ROUTES_AREA, data: { path: PATH }, render: () => jsx(Rail, {}) });
+    const filterKey = 'excludedProfiles';
+    const saved = ctx.storage.get(filterKey, []);
+    const excluded = atom(Array.isArray(saved) ? saved : []);
+    const saveExcluded = next => {
+      ctx.storage.set(filterKey, next);
+      excluded.set(next);
+    };
+    ctx.register({ id: 'dock', area: 'panes', title: 'Rail', data: { placement: 'right', width: '320px', dock: { pane: 'workspace', pos: 'right' } }, render: () => jsx(Rail, { compact: true, excluded, saveExcluded }) });
+    ctx.register({ id: 'page', area: ROUTES_AREA, data: { path: PATH }, render: () => jsx(Rail, { excluded, saveExcluded }) });
     ctx.register({ id: 'nav', area: SIDEBAR_NAV_AREA, data: { path: PATH, label: 'Rail', codicon: 'timeline-view-icon' } });
     ctx.register({ id: 'open', area: PALETTE_AREA, data: { id: 'rail.open', label: 'Open Rail', keywords: ['activity', 'timeline', 'sessions'], run } });
     let pending = false;
