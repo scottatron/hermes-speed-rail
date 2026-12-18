@@ -286,7 +286,7 @@ function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusCo
         jsx('span', { className: 'rail-row-text', style: muted, title: row.folder, children: `${gateway(row.route, gatewayLabels)} · ${row.route.profile} · ${row.project}` }),
         row.description && jsx('span', { className: 'rail-row-text', style: muted, children: row.description }),
       ] }),
-      jsxs('span', { style: { ...muted, flexShrink: 0, fontSize: 12 }, children: [
+      jsxs('span', { style: { ...muted, flexShrink: 0, fontSize: 12, textAlign: 'right', alignSelf: compact ? 'flex-end' : 'flex-start' }, children: [
         jsx('span', { className: 'rail-row-age', children: row.activity ? jsx('time', { dateTime: new Date(row.activity).toISOString(), children: time(row.activity) }) : 'Time unknown' }),
         jsx('span', { className: 'rail-run-label rail-run-working', children: 'Working' }),
         jsx('span', { className: 'rail-run-label rail-run-job', children: 'Background job' }),

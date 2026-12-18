@@ -368,6 +368,9 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
     const rowButtons = find(expand(render(view)), node => node.type === 'li').map(row => row.props.children);
     assert.equal(rowButtons.length, 2);
     for (const button of rowButtons) {
+      const statusText = button.props.children.at(-2);
+      assert.equal(statusText.props.style.textAlign, 'right');
+      assert.equal(statusText.props.style.alignSelf, view === 'dock' ? 'flex-end' : 'flex-start');
       const glyphs = find(button, node => node.type === 'svg').map(node => node.props.className);
       assert.deepEqual(glyphs, ['rail-run-spinner', 'rail-run-orbit']);
       for (const label of ['Working', 'Background job', 'Subagents working']) {
