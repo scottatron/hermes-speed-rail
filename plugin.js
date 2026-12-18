@@ -498,7 +498,7 @@ export default {
       }
     };
     ctx.register({ id: 'page', area: ROUTES_AREA, data: { path: PATH }, render: () => jsx(Rail, { excluded, saveExcluded, focus, listRef, focusComposer }) });
-    ctx.register({ id: 'nav', area: SIDEBAR_NAV_AREA, data: { path: PATH, label: NAME, codicon: 'timeline-view-icon' } });
+    ctx.register({ id: 'nav', area: SIDEBAR_NAV_AREA, data: { path: PATH, label: NAME, codicon: 'history' } });
     ctx.register({ id: 'open', area: PALETTE_AREA, data: { id: 'rail.open', label: `Open ${NAME}`, keywords: ['activity', 'timeline', 'sessions'], run } });
     ctx.register({ id: 'focus', area: PALETTE_AREA, data: { id: 'rail.focus', label: FOCUS_LABEL, keywords: ['activity', 'timeline', 'keyboard'], run: focusRail } });
     ctx.register({ id: 'focus-keybind', area: KEYBINDS_AREA, data: { id: 'rail.focus', label: FOCUS_LABEL, category: 'view', defaults: ['mod+;'], run: toggleRailFocus } });

@@ -187,6 +187,7 @@ test('registers the Rail route, sidebar link, and working palette action', () =>
   assert.equal(typeof byArea.get(areas.ROUTES_AREA).render, 'function');
   assert.equal(byArea.get(areas.SIDEBAR_NAV_AREA).data.path, '/rail');
   assert.equal(byArea.get(areas.SIDEBAR_NAV_AREA).data.label, 'Speed Rail');
+  assert.equal(byArea.get(areas.SIDEBAR_NAV_AREA).data.codicon, 'history');
   const action = byArea.get(areas.PALETTE_AREA).data;
   assert.equal(action.id, 'rail.open');
   assert.equal(action.label, 'Open Speed Rail');
