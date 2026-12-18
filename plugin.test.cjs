@@ -498,7 +498,7 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
     ? expand(node.type(node.props)) : node?.props ? { ...node, props: { ...node.props, children: expand(node.props.children) } } : node;
   const orbs = find(expand(render('dock')), node => node.type === AgentOrb);
   assert.deepEqual(orbs.map(({ props }) => [props.connectionId, props.profile, props.size]), [
-    ['east', 'default', 24], ['west', 'default', 24], ['east', 'default', 18], ['west', 'default', 18],
+    ['east', 'default', 24], ['west', 'default', 24], ['east', 'default', 24], ['west', 'default', 24],
   ]);
   const tips = find(expand(render('dock')), node => node.type === Tip && node.props.label.startsWith('default · '));
   assert.deepEqual(tips.map(tip => [tip.props.label, tip.props.children.type]), [
@@ -532,6 +532,9 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
       assert.equal(statusText.props.style.gridRow, 2);
       assert.equal(statusText.props.style.gridColumn, 2);
       assert.equal(button.props.children[1].props.style.gridRow, 2);
+      assert.equal(find(button, node => node.type === AgentOrb)[0].props.size, 24);
+      assert.equal(button.props.children[1].props.style.paddingInlineStart, 31);
+
       const glyphs = find(button, node => node.type === 'svg').map(node => node.props.className);
       assert.deepEqual(glyphs, ['rail-run-spinner', 'rail-run-orbit']);
       for (const label of ['Working', 'Background job', 'Subagents working']) {
@@ -539,7 +542,7 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
       }
       assert.equal(button.props.children.at(-1).props.style.position, 'absolute');
       assert.equal(button.props.style.padding, '12px 14px 12px 10px');
-      assert.equal(button.props.children.at(-1).props.style.right, 14);
+      assert.equal(button.props.children.at(-1).props.style.right, 18);
       assert.equal(button.props.children.at(-1).props.style.top, 12);
       assert.equal(button.props.children.at(-1).props.style.transform, 'scale(1.5)');
     }

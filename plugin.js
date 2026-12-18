@@ -8,6 +8,10 @@ const DOCK_ID = 'rail:dock';
 const KEY = ['rail', 'timeline'];
 const LIMIT = 75;
 const CACHE_PROBE_LIMIT = 8;
+const PROFILE_ICON_SIZE = 24;
+const TITLE_GAP = 6;
+const TITLE_NUDGE = 1;
+const STATUS_INSET = 18;
 const BACKGROUND = 'Background task running';
 const stamp = v => {
   if (!v) return 0;
@@ -153,7 +157,7 @@ const STATUS_MOTION_CSS = `
 @keyframes rail-status-orbit { to { rotate: 1turn; } }
 .rail-feed { font-family: var(--portal-font-body, inherit); }
 .rail-feed button { font-family: inherit; }
-.rail-session-title { font-size: var(--portal-type-ui-size, 0.875rem); transform: translate(1px, -1px); }
+.rail-session-title { font-size: var(--portal-type-ui-size, 0.875rem); transform: translate(${TITLE_NUDGE}px, -1px); }
 .rail-session-row, .rail-session-list { border-radius: calc(var(--portal-sidebar-row-radius, var(--portal-radius-control, 6px)) + 5px); }
 .rail-session-row { isolation: isolate; }
 .rail-session-row:focus-visible {
@@ -370,7 +374,7 @@ function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusCo
             saveExcluded(current.includes(key) ? current.filter(id => id !== key) : [...current, key]);
           },
           children: [
-            jsx('span', { style: { display: 'inline-flex', opacity: pressed ? 1 : 0.45, filter: pressed ? undefined : 'grayscale(1)' }, children: jsx(ProfileIcon, { route, size: 24 }) }),
+            jsx('span', { style: { display: 'inline-flex', opacity: pressed ? 1 : 0.45, filter: pressed ? undefined : 'grayscale(1)' }, children: jsx(ProfileIcon, { route, size: PROFILE_ICON_SIZE }) }),
             pressed && jsx('span', { 'aria-hidden': true, style: { position: 'absolute', right: -2, bottom: -2, borderRadius: '50%', width: 13, height: 13, fontSize: 9, lineHeight: '13px', textAlign: 'center', background: 'var(--ui-bg, Canvas)', color: 'var(--ui-accent)', boxShadow: '0 0 0 1px var(--ui-accent)' }, children: '✓' }),
           ],
         }, key);
@@ -396,11 +400,11 @@ function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusCo
         if (event.key === 'Enter') open(row, focusComposer);
         else if (list) return archiveRow(row, event.currentTarget, list);
       }, children: [
-      jsxs('span', { style: { gridColumn: '1 / -1', display: 'flex', alignItems: 'flex-start', gap: 6, paddingRight: 18, minWidth: 0, overflowWrap: 'anywhere' }, children: [
-        jsx(ProfileIcon, { route: row.route, size: 18, tooltip: profileLabel(row.route, gatewayLabels) }),
+      jsxs('span', { style: { gridColumn: '1 / -1', display: 'flex', alignItems: 'flex-start', gap: TITLE_GAP, paddingRight: 22, minWidth: 0, overflowWrap: 'anywhere' }, children: [
+        jsx(ProfileIcon, { route: row.route, size: PROFILE_ICON_SIZE, tooltip: profileLabel(row.route, gatewayLabels) }),
         jsx('strong', { className: 'rail-row-text rail-session-title', children: row.title }),
       ] }),
-      jsx('span', { className: 'rail-row-text', style: { ...muted, gridRow: 2, gridColumn: 1, alignSelf: 'baseline', minWidth: 0, overflowWrap: 'anywhere' }, title: row.folder, children: `${gateway(row.route, gatewayLabels)} · ${row.route.profile} · ${row.project}` }),
+      jsx('span', { className: 'rail-row-text', style: { ...muted, gridRow: 2, gridColumn: 1, alignSelf: 'baseline', paddingInlineStart: PROFILE_ICON_SIZE + TITLE_GAP + TITLE_NUDGE, minWidth: 0, overflowWrap: 'anywhere' }, title: row.folder, children: `${gateway(row.route, gatewayLabels)} · ${row.route.profile} · ${row.project}` }),
 
       jsxs('span', { style: { ...muted, gridRow: 2, gridColumn: 2, alignSelf: 'baseline', fontSize: 12, textAlign: 'right' }, children: [
         jsx('span', { className: 'rail-row-age', children: row.activity ? jsx('time', { dateTime: new Date(row.activity).toISOString(), children: time(row.activity) }) : 'Time unknown' }),
@@ -408,7 +412,7 @@ function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusCo
         jsx('span', { className: 'rail-run-label rail-run-job', children: 'Background job' }),
         jsx('span', { className: 'rail-run-label rail-run-subagents', children: 'Subagents working' }),
       ] }),
-      jsxs('span', { className: 'rail-status-slot', style: { position: 'absolute', right: 14, top: 12, width: 10, height: 18, display: 'grid', placeItems: 'center', transform: 'scale(1.5)' }, children: [
+      jsxs('span', { className: 'rail-status-slot', style: { position: 'absolute', right: STATUS_INSET, top: 12, width: 10, height: 18, display: 'grid', placeItems: 'center', transform: 'scale(1.5)' }, children: [
         jsx('span', { className: 'rail-status-original', style: { display: 'inline-flex' }, children:
           sdk.SessionStatusDot && !ambiguousIds.has(row.id) && (row.route.primary === true ? row.status !== 'Stale' : !row.status)
             ? jsx(sdk.SessionStatusDot, { storedSessionId: row.id })
