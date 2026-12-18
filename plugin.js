@@ -198,7 +198,7 @@ function StateBadge({ status, unread }) {
   });
   return sdk.Tip ? jsx(sdk.Tip, { label, children: dot }) : dot;
 }
-const rowStyle = { display: 'flex', position: 'relative', width: '100%', gap: 18, justifyContent: 'space-between', textAlign: 'left', padding: '12px 32px 12px 10px', borderBottom: '1px solid var(--ui-stroke-secondary)', cursor: 'pointer' };
+const rowStyle = { display: 'grid', position: 'relative', width: '100%', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: '3px 8px', textAlign: 'left', padding: '12px 14px 12px 10px', borderBottom: '1px solid var(--ui-stroke-secondary)', cursor: 'pointer' };
 const time = ms => new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' });
 function open(row, afterOpen) {
   Promise.resolve().then(() => host.openSession(row.id, { profile: row.route.targetProfile || row.route.profile, route: row.route }))
@@ -270,23 +270,20 @@ function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusCo
       moveRailFocus(event.key === 'ArrowUp' ? -1 : 1);
     }, children: rows.map(row => {
       const current = row.id === focusedId && focusedOwner?.connectionId === (row.route.connectionId || 'local') && focusedOwner.profile === row.route.profile;
-      const style = compact ? { ...rowStyle, flexDirection: 'column', gap: 4 } : rowStyle;
       const cacheCold = Number.isFinite(row.cacheWarmUntil) && row.cacheWarmUntil * 1000 <= Date.now();
-      return jsx('li', { children: jsxs('button', { type: 'button', className: 'rail-session-row', 'data-rail-cache-cold': cacheCold ? '' : undefined, 'aria-current': current ? 'true' : undefined, style, onClick: () => open(row), onKeyDown: event => {
+      return jsx('li', { children: jsxs('button', { type: 'button', className: 'rail-session-row', 'data-rail-cache-cold': cacheCold ? '' : undefined, 'aria-current': current ? 'true' : undefined, style: rowStyle, onClick: () => open(row), onKeyDown: event => {
         if (event.key !== 'Enter' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent?.isComposing) return;
         event.preventDefault();
         event.stopPropagation();
         if (!event.repeat) open(row, focusComposer);
       }, children: [
-      jsxs('span', { style: { display: 'grid', gap: 3, minWidth: 0, overflowWrap: 'anywhere' }, children: [
-        jsxs('span', { style: { display: 'flex', alignItems: 'flex-start', gap: 6 }, children: [
-          jsx(ProfileIcon, { route: row.route, size: 18, tooltip: profileLabel(row.route, gatewayLabels) }),
-          jsx('strong', { className: 'rail-row-text rail-session-title', children: row.title }),
-        ] }),
-        jsx('span', { className: 'rail-row-text', style: muted, title: row.folder, children: `${gateway(row.route, gatewayLabels)} · ${row.route.profile} · ${row.project}` }),
-        row.description && jsx('span', { className: 'rail-row-text', style: muted, children: row.description }),
+      jsxs('span', { style: { gridColumn: '1 / -1', display: 'flex', alignItems: 'flex-start', gap: 6, paddingRight: 18, minWidth: 0, overflowWrap: 'anywhere' }, children: [
+        jsx(ProfileIcon, { route: row.route, size: 18, tooltip: profileLabel(row.route, gatewayLabels) }),
+        jsx('strong', { className: 'rail-row-text rail-session-title', children: row.title }),
       ] }),
-      jsxs('span', { style: { ...muted, flexShrink: 0, fontSize: 12, textAlign: 'right', alignSelf: compact ? 'flex-end' : 'flex-start' }, children: [
+      jsx('span', { className: 'rail-row-text', style: { ...muted, gridRow: 2, gridColumn: 1, alignSelf: 'baseline', minWidth: 0, overflowWrap: 'anywhere' }, title: row.folder, children: `${gateway(row.route, gatewayLabels)} · ${row.route.profile} · ${row.project}` }),
+      row.description && !/^starting new turn[.!…]?$/i.test(row.description.trim()) && jsx('span', { className: 'rail-row-text', style: { ...muted, gridRow: 3, gridColumn: '1 / -1', overflowWrap: 'anywhere' }, children: row.description }),
+      jsxs('span', { style: { ...muted, gridRow: 2, gridColumn: 2, alignSelf: 'baseline', fontSize: 12, textAlign: 'right' }, children: [
         jsx('span', { className: 'rail-row-age', children: row.activity ? jsx('time', { dateTime: new Date(row.activity).toISOString(), children: time(row.activity) }) : 'Time unknown' }),
         jsx('span', { className: 'rail-run-label rail-run-working', children: 'Working' }),
         jsx('span', { className: 'rail-run-label rail-run-job', children: 'Background job' }),

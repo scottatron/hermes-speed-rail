@@ -278,7 +278,7 @@ test('Rail keyboard actions move focus without opening sessions or leaving the f
 });
 
 test('profile icon buttons filter both Rail views and preserve the selection on reload', async () => {
-  const sources = ['east', 'west'].map(id => ({ route: { ...route(id), primary: id === 'east' }, stored: [session(id, 1)], stale: id === 'west' }));
+  const sources = ['east', 'west'].map(id => ({ route: { ...route(id), primary: id === 'east' }, stored: [{ ...session(id, 1), last_activity_description: id === 'east' ? 'Starting new turn' : 'Checking release notes' }], stale: id === 'west' }));
   const element = (type, props) => ({ type, props });
   const storage = new Map();
   const AgentOrb = Symbol('AgentOrb');
@@ -314,6 +314,8 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   const rows = view => find(view, node => node.type === 'li').length;
   const render = mount();
   assert.equal(rows(render('dock')), 2);
+  assert.equal(find(render('dock'), node => node.props.children === 'Starting new turn').length, 0);
+  assert.equal(find(render('dock'), node => node.props.children === 'Checking release notes').length, 1);
   const coldRows = view => find(render(view), node => node.props['data-rail-cache-cold'] === '').length;
   assert.equal(coldRows('dock'), 0);
   sources[0].cacheDeadlines = new Map([['east', 0]]);
@@ -370,14 +372,16 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
     for (const button of rowButtons) {
       const statusText = button.props.children.at(-2);
       assert.equal(statusText.props.style.textAlign, 'right');
-      assert.equal(statusText.props.style.alignSelf, view === 'dock' ? 'flex-end' : 'flex-start');
+      assert.equal(statusText.props.style.gridRow, 2);
+      assert.equal(statusText.props.style.gridColumn, 2);
+      assert.equal(button.props.children[1].props.style.gridRow, 2);
       const glyphs = find(button, node => node.type === 'svg').map(node => node.props.className);
       assert.deepEqual(glyphs, ['rail-run-spinner', 'rail-run-orbit']);
       for (const label of ['Working', 'Background job', 'Subagents working']) {
         assert.equal(find(button, node => node.props.children === label).length, 1);
       }
       assert.equal(button.props.children.at(-1).props.style.position, 'absolute');
-      assert.equal(button.props.style.padding, '12px 32px 12px 10px');
+      assert.equal(button.props.style.padding, '12px 14px 12px 10px');
       assert.equal(button.props.children.at(-1).props.style.right, 14);
       assert.equal(button.props.children.at(-1).props.style.top, 12);
       assert.equal(button.props.children.at(-1).props.style.transform, 'scale(1.5)');
