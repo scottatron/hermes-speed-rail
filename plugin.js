@@ -284,7 +284,9 @@ function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusCo
     q.isError && jsx('p', { role: 'status', style: muted, children: q.data ? 'Refresh failed; showing the previous snapshot.' : 'Could not load gateway connections.' }),
     down.length > 0 && jsx('p', { role: 'status', style: muted, children: `Unavailable: ${down.join(', ')}` }),
     !rows.length && !q.isPending && !q.isError && jsx('p', { style: muted, children: profiles.length && !selected.length ? 'Select a profile to see its sessions.' : 'No recent sessions available.' }),
-    jsx('ul', { ref: listRef, className: 'rail-session-list', 'aria-label': 'Recent sessions', tabIndex: rows.length ? 0 : -1, style: { listStyle: 'none', padding: 0, margin: 0 }, onKeyDown: onRailKeyDown, onBlur: event => {
+    // Like Desktop's remote screen, claim bare keys before type-to-focus and
+    // opt out of terminal close routing. This applies only while Rail has focus.
+    jsx('ul', { ref: listRef, className: 'rail-session-list', 'aria-label': 'Recent sessions', 'data-terminal': '', 'data-remote-screen': '', tabIndex: rows.length ? 0 : -1, style: { listStyle: 'none', padding: 0, margin: 0 }, onKeyDown: onRailKeyDown, onBlur: event => {
       if (!event.currentTarget.contains(event.relatedTarget)) vimPrefixes.delete(event.currentTarget);
     }, children: rows.map(row => {
       const current = row.id === focusedId && focusedOwner?.connectionId === (row.route.connectionId || 'local') && focusedOwner.profile === row.route.profile;

@@ -295,6 +295,12 @@ test('focused Rail list supports Vim motions without leaking prefixes across blu
     const press = (key, expected, modifiers = {}, handled = true) => {
       let prevented = false;
       let stopped = false;
+      // Desktop's window capture handler routes unbound printable keys to
+      // the composer before the list's React handler can see them.
+      if (key.length === 1 && !modifiers.ctrlKey && !('data-terminal' in handlers)) {
+        doc.activeElement = null;
+        assert.equal(doc.activeElement, expected, `${key}: Desktop routed focus to the composer`);
+      }
       handlers.onKeyDown({ key, currentTarget: list, target: doc.activeElement,
         preventDefault: () => { prevented = true; }, stopPropagation: () => { stopped = true; }, ...modifiers });
       assert.equal(doc.activeElement, expected, key);
