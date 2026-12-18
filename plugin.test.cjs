@@ -201,6 +201,24 @@ test('Focus Rail focuses a visible feed or opens the Rail page', () => {
   assert.equal(focused, true);
 });
 
+test('Focus Rail waits until the closing palette restores composer focus', () => {
+  const entries = [];
+  const timers = [];
+  const palette = { isConnected: true };
+  const composer = {};
+  const doc = { activeElement: { closest: () => palette }, querySelectorAll: () => [list] };
+  const list = { getClientRects: () => [{}], closest: () => null, focus: () => { doc.activeElement = list; } };
+  const { plugin } = loadPlugin({}, { atom: value => ({ get: () => value }), document: doc });
+  plugin.register({ register: entry => entries.push(entry), onEvent() {}, storage: new Map(), setTimeout: fn => timers.push(fn) });
+  entries.find(entry => entry.id === 'focus').data.run();
+  timers.shift()();
+  assert.notEqual(doc.activeElement, list);
+  palette.isConnected = false;
+  doc.activeElement = composer;
+  while (timers.length) timers.shift()();
+  assert.equal(doc.activeElement, list);
+});
+
 test('Rail keyboard actions move focus without opening sessions or leaving the feed', () => {
   const entries = [];
   const doc = { activeElement: null };

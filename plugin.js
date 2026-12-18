@@ -289,15 +289,28 @@ export default {
         list.focus();
       }
     };
-    const focusRail = () => ctx.setTimeout(() => {
-      // Wait for the command palette to release its focus trap.
+    const claimRailFocus = () => {
       const list = Array.from(document.querySelectorAll('.rail-session-list')).find(node => node.getClientRects().length && !node.closest('[inert]'));
       if (list) list.focus();
       else {
         focusOnOpen = true;
         run();
       }
-    }, 0);
+    };
+    const focusRail = () => {
+      const palette = document.querySelector?.('[role="dialog"]:has([cmdk-root])') ?? document.activeElement?.closest('[role="dialog"]');
+      let checks = 40;
+      const afterClose = () => {
+        if (palette?.isConnected) {
+          if (--checks > 0) ctx.setTimeout(afterClose, 25);
+          return;
+        }
+        // Palette close restores composer focus on a frame, and Radix can
+        // restore the trigger after unmount. Claim focus after both handoffs.
+        ctx.setTimeout(claimRailFocus, 32);
+      };
+      ctx.setTimeout(afterClose, 0);
+    };
     ctx.register({ id: 'page', area: ROUTES_AREA, data: { path: PATH }, render: () => jsx(Rail, { excluded, saveExcluded, focus, listRef }) });
     ctx.register({ id: 'nav', area: SIDEBAR_NAV_AREA, data: { path: PATH, label: 'Rail', codicon: 'timeline-view-icon' } });
     ctx.register({ id: 'open', area: PALETTE_AREA, data: { id: 'rail.open', label: 'Open Rail', keywords: ['activity', 'timeline', 'sessions'], run } });
