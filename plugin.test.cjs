@@ -146,6 +146,7 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   const rows = view => find(view, node => node.type === 'li').length;
   const render = mount();
   assert.equal(rows(render('dock')), 2);
+  assert.equal(find(render('dock'), node => node.type === 'button' && /^(Refresh|Refreshing…)$/.test(node.props.children)).length, 0);
   assert.equal(find(render('dock'), node => node.props.children === 'Profiles 2/2').length, 0);
   const options = toggles(render('dock'));
   assert.equal(options.length, 2);
