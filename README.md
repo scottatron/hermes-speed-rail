@@ -1,17 +1,37 @@
 # Speed Rail
 
-Speed Rail is a Hermes Desktop tab alongside Chats for watching recent session activity in one list, newest first. The sidebar icon and **Open Speed Rail** reveal that tab rather than opening a separate page. Click a row to open its session in the owning profile and gateway.
+Speed Rail puts your recent Hermes sessions in one list, newest first. It sits in a tab next to Chats, so you can see what's running across profiles and gateways without leaving the conversation you're in.
 
-Rail uses the Desktop SDK and your existing gateway connections. The timeline is a recent-session snapshot, not an event log: it fetches up to 75 stored sessions per profile route and refreshes on gateway activity and every 15 seconds while open. Live status depends on what each gateway exposes. Project labels use the workspace folder or repository root when a project name is unavailable.
+## Get started
 
-Click a profile icon above the feed to show or hide its sessions. A checkmark means the profile is included. Rail uses Hermes profile artwork in the filter and next to session titles, with initials on older Desktop versions. Profiles with the same name on different gateways can be toggled separately. Filters are saved, and all profiles are included by default. This changes what Rail displays, not what it fetches.
+Copy [`plugin.js`](plugin.js) into `~/.hermes/desktop-plugins/rail/` (or use your own `HERMES_HOME` if you've set one). From a local copy of this repo:
 
-Tab into the session list or run **Focus Speed Rail** from the command palette to jump to the selected session, or the first row if no selection is visible. While the list is focused, press **j** / **k** (or **↓** / **↑**) to move between visible rows, **gg** to jump to the first row, or type a count before **j** or **k** (e.g. **3j** moves down three rows). Press **Enter** to open the focused session. In Desktop’s **Settings → Keyboard Shortcuts**, you can bind **Focus Speed Rail**, **Speed Rail: Move Up**, and **Speed Rail: Move Down**. The up and down actions only move focus within Rail.
+```sh
+plugin_dir="${HERMES_HOME:-$HOME/.hermes}/desktop-plugins/rail"
+mkdir -p "$plugin_dir"
+cp plugin.js "$plugin_dir/plugin.js"
+```
 
-By default, **⌘;** (**Ctrl+;** on Windows and Linux) toggles focus between Rail and the composer. The **Focus Speed Rail** command in the palette always focuses Rail.
+Click the clock icon in the sidebar or run **Open Speed Rail** from the command palette. Both open the tab alongside Chats. Click any row to open that session, or keep your hands on the keyboard:
 
-Press **e** on a focused session row to archive it without deleting its messages. After the gateway confirms the archive, Rail moves focus to the next visible row, or to the previous row if you were at the end. Holding **e** does not archive multiple sessions. Press **u** while Rail's session list has focus to restore the last session archived from Rail, even if the list is now empty. Rail remembers one undo per plugin load.
+| Key | What it does |
+| --- | --- |
+| `⌘;` (`Ctrl+;` on Windows and Linux) | Switch focus between Speed Rail and the message composer |
+| `j` / `k` or `↓` / `↑` | Move down or up without opening a session |
+| `gg` | Jump to the first row |
+| `3j` / `3k` | Move three rows down or up; other counts work too |
+| `Enter` | Open the focused session |
+| `e` | Archive the focused session without deleting its messages |
+| `u` | Undo your last archive from Speed Rail, even if the list is empty |
+
+You can also tab into the list or choose **Focus Speed Rail** from the palette. Change the focus and movement bindings in **Settings → Keyboard Shortcuts**. After archiving, focus moves to the next row (or the previous one if you were at the end). Speed Rail remembers one undo until the plugin reloads.
+
+## What shows up
+
+Click a profile globe to show or hide its sessions. A checkmark means the profile is included. All profiles start out visible, and your choices are saved. Profiles with the same name on different gateways have separate filters.
+
+Speed Rail uses your existing gateway connections. It fetches up to 75 recent sessions per profile and refreshes on gateway activity and every 15 seconds while the tab is open. It's a snapshot of recent activity, not a complete history. Live status depends on what each gateway reports. If a session has no project name, the row shows the workspace or repository folder instead.
 
 ## Development
 
-Run `node --check plugin.js` to check syntax. Rail is a standalone Desktop plugin with no build step; the SDK is supplied by Hermes Desktop at runtime.
+Desktop supplies the plugin SDK at runtime, so there's no build step. Run `node --check plugin.js` to check syntax and `node --test plugin.test.cjs` to run the tests.
