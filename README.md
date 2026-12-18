@@ -1,4 +1,4 @@
-# Rail
+# Speed Rail
 
 Rail is a Hermes Desktop plugin for watching recent session activity in one list, newest first. It has no collapsible groups. Click a row to open its session in the owning profile and gateway.
 
@@ -6,9 +6,9 @@ Rail uses the Desktop SDK and your existing gateway connections. The timeline is
 
 Click a profile icon above the feed to show or hide its sessions. A checkmark means the profile is included. Rail uses Hermes profile artwork in the filter and next to session titles, with initials on older Desktop versions. Profiles with the same name on different gateways can be toggled separately. The dock and full page share the saved filter. All profiles are included by default. This changes what Rail displays, not what it fetches.
 
-Tab into the session list or run **Focus Rail** from the command palette to jump to the selected session, or the first row if no selection is visible. While the list is focused, press **j** / **k** (or **↓** / **↑**) to move between visible rows, **gg** to jump to the first row, or type a count before **j** or **k** (e.g. **3j** moves down three rows). Press **Enter** to open the focused session. In Desktop’s **Settings → Keyboard Shortcuts**, you can bind **Focus Rail**, **Rail: Move Up**, and **Rail: Move Down**. The up and down actions only move focus within Rail.
+Tab into the session list or run **Focus Speed Rail** from the command palette to jump to the selected session, or the first row if no selection is visible. While the list is focused, press **j** / **k** (or **↓** / **↑**) to move between visible rows, **gg** to jump to the first row, or type a count before **j** or **k** (e.g. **3j** moves down three rows). Press **Enter** to open the focused session. In Desktop’s **Settings → Keyboard Shortcuts**, you can bind **Focus Speed Rail**, **Speed Rail: Move Up**, and **Speed Rail: Move Down**. The up and down actions only move focus within Rail.
 
-By default, **⌘;** (**Ctrl+;** on Windows and Linux) toggles focus between Rail and the composer. The **Focus Rail** command in the palette always focuses Rail.
+By default, **⌘;** (**Ctrl+;** on Windows and Linux) toggles focus between Rail and the composer. The **Focus Speed Rail** command in the palette always focuses Rail.
 
 Press **e** on a focused session row to archive it without deleting its messages. After the gateway confirms the archive, Rail moves focus to the next visible row, or to the previous row if you were at the end. Holding **e** does not archive multiple sessions. Press **u** while Rail's session list has focus to restore the last session archived from Rail, even if the list is now empty. Rail remembers one undo per plugin load.
 

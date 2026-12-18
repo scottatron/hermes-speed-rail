@@ -4,6 +4,8 @@ import * as sdk from '@hermes/plugin-sdk';
 
 // Routing pattern informed by the MIT-licensed Hermes Session Inbox.
 const PATH = '/rail';
+const NAME = 'Speed Rail';
+const FOCUS_LABEL = `Focus ${NAME}`;
 const DOCK_ID = 'rail:dock';
 const KEY = ['rail', 'timeline'];
 const LIMIT = 75;
@@ -360,7 +362,7 @@ function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusCo
   const down = selected.filter(s => s.stale).map(s => profileLabel(s.route, gatewayLabels));
   return jsx('div', { style: { height: '100%', overflowY: 'auto' }, children: jsxs('section', { className: 'rail-feed', style: { '--rail-card-texture': chatsCardTexture(), width: '100%', maxWidth: '960px', marginInline: 'auto', boxSizing: 'border-box', padding: compact ? '8px 12px' : '16px 22px' }, children: [
     jsx('style', { children: STATUS_MOTION_CSS }),
-    !compact && jsx('h1', { style: { fontSize: 20, fontWeight: 600, marginBottom: 12 }, children: 'Rail' }),
+    !compact && jsx('h1', { style: { fontSize: 20, fontWeight: 600, marginBottom: 12 }, children: NAME }),
     profiles.length > 0 && jsx('div', { role: 'group', 'aria-label': 'Filter by profile', style: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 12 }, children: profiles.map(source => {
         const { route } = source;
         const key = routeKey(route);
@@ -425,7 +427,7 @@ function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusCo
   ] }) });
 }
 export default {
-  id: 'rail', name: 'Rail', description: 'A flat, live timeline of sessions across profiles and gateways.',
+  id: 'rail', name: NAME, description: 'A flat, live timeline of sessions across profiles and gateways.',
   register(ctx) {
     const run = () => host.navigate(PATH);
     const filterKey = 'excludedProfiles';
@@ -440,7 +442,7 @@ export default {
       owner: host.state?.focusedSessionOwner ?? atom(null),
     };
     const focusComposer = () => ctx.runAction?.('composer.focus');
-    ctx.register({ id: 'dock', area: 'panes', title: 'Rail', data: { placement: 'right', width: '320px', dock: { pane: 'workspace', pos: 'right' } }, render: () => jsx(Rail, { compact: true, excluded, saveExcluded, focus, focusComposer }) });
+    ctx.register({ id: 'dock', area: 'panes', title: NAME, data: { placement: 'right', width: '320px', dock: { pane: 'workspace', pos: 'right' } }, render: () => jsx(Rail, { compact: true, excluded, saveExcluded, focus, focusComposer }) });
     let focusOnOpen = false;
     const focusSession = list => (list.querySelector('.rail-session-row[aria-current="true"]') || list.querySelector('.rail-session-row') || list).focus();
     const listRef = list => {
@@ -461,7 +463,7 @@ export default {
           const dock = visibleList();
           if (dock) focusSession(dock);
           else if (--checks > 0) ctx.setTimeout(afterReveal, 25);
-          else host.notify({ kind: 'error', message: 'Could not focus the Rail pane. Use Open Rail to open the full page.' });
+          else host.notify({ kind: 'error', message: `Could not focus the ${NAME} pane. Use Open ${NAME} to open the full page.` });
         };
         ctx.setTimeout(afterReveal, 0);
         return;
@@ -496,12 +498,12 @@ export default {
       }
     };
     ctx.register({ id: 'page', area: ROUTES_AREA, data: { path: PATH }, render: () => jsx(Rail, { excluded, saveExcluded, focus, listRef, focusComposer }) });
-    ctx.register({ id: 'nav', area: SIDEBAR_NAV_AREA, data: { path: PATH, label: 'Rail', codicon: 'timeline-view-icon' } });
-    ctx.register({ id: 'open', area: PALETTE_AREA, data: { id: 'rail.open', label: 'Open Rail', keywords: ['activity', 'timeline', 'sessions'], run } });
-    ctx.register({ id: 'focus', area: PALETTE_AREA, data: { id: 'rail.focus', label: 'Focus Rail', keywords: ['activity', 'timeline', 'keyboard'], run: focusRail } });
-    ctx.register({ id: 'focus-keybind', area: KEYBINDS_AREA, data: { id: 'rail.focus', label: 'Focus Rail', category: 'view', defaults: ['mod+;'], run: toggleRailFocus } });
-    for (const [id, label, direction] of [['previous', 'Rail: Move Up', -1], ['next', 'Rail: Move Down', 1]]) {
-      ctx.register({ id, area: KEYBINDS_AREA, data: { id: `rail.${id}`, label, category: 'view', defaults: [], run: () => moveRailFocus(direction) } });
+    ctx.register({ id: 'nav', area: SIDEBAR_NAV_AREA, data: { path: PATH, label: NAME, codicon: 'timeline-view-icon' } });
+    ctx.register({ id: 'open', area: PALETTE_AREA, data: { id: 'rail.open', label: `Open ${NAME}`, keywords: ['activity', 'timeline', 'sessions'], run } });
+    ctx.register({ id: 'focus', area: PALETTE_AREA, data: { id: 'rail.focus', label: FOCUS_LABEL, keywords: ['activity', 'timeline', 'keyboard'], run: focusRail } });
+    ctx.register({ id: 'focus-keybind', area: KEYBINDS_AREA, data: { id: 'rail.focus', label: FOCUS_LABEL, category: 'view', defaults: ['mod+;'], run: toggleRailFocus } });
+    for (const [id, label, direction] of [['previous', 'Move Up', -1], ['next', 'Move Down', 1]]) {
+      ctx.register({ id, area: KEYBINDS_AREA, data: { id: `rail.${id}`, label: `${NAME}: ${label}`, category: 'view', defaults: [], run: () => moveRailFocus(direction) } });
     }
     let pending = false;
     for (const type of ['message.start', 'message.complete', 'session.started', 'session.updated', 'session.closed', 'session.deleted', 'approval.request', 'approval.settled', 'clarify.request', 'gateway.ready']) {
