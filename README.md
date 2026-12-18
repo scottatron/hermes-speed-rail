@@ -35,3 +35,7 @@ Speed Rail uses your existing gateway connections. It fetches up to 75 recent se
 ## Development
 
 Desktop supplies the plugin SDK at runtime, so there's no build step. Run `node --check plugin.js` to check syntax and `node --test plugin.test.cjs` to run the tests.
+
+## License
+
+[MIT](LICENSE)
