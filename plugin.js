@@ -69,20 +69,23 @@ function ProfileIcon({ route, size, tooltip = false }) {
   });
   return tooltip && sdk.Tip ? jsx(sdk.Tip, { label: profileLabel(route), children: icon }) : icon;
 }
-const STATE_BADGES = {
-  'Working': { icon: '▶', color: 'var(--ui-success, var(--ui-accent))' },
-  'Needs input': { icon: '!', color: 'var(--ui-warning, var(--ui-accent))' },
-  'Unread': { icon: '●', color: 'var(--ui-accent)' },
-  'Stale': { icon: '↻', color: 'var(--ui-orange, var(--ui-text-secondary))' },
-  'Live status unavailable': { icon: '?', color: 'var(--ui-text-secondary)' },
+const STATUS_COLORS = {
+  'Needs input': 'var(--ui-warning, var(--ui-accent))',
+  'Working': 'var(--ui-accent)',
+  'Unread': 'var(--ui-success, var(--ui-accent))',
+  'Idle': 'var(--ui-text-quaternary)',
 };
-function StateBadge({ status }) {
-  const { icon, color } = STATE_BADGES[status] || { icon: '·', color: 'var(--ui-text-secondary)' };
-  const label = status || 'No live activity';
-  return jsxs('span', {
-    style: { color, display: 'inline-flex', alignItems: 'center', gap: 5, padding: '1px 6px', marginTop: 3, border: '1px solid var(--ui-stroke-secondary)', borderRadius: 8 },
-    children: [jsx('span', { 'aria-hidden': true, children: icon }), label],
+function StateBadge({ status, unread }) {
+  // Like Chats, live activity takes precedence over unread. Keep unavailable
+  // data visibly distinct from an idle session.
+  const label = status || (unread ? 'Unread' : 'Idle');
+  const color = STATUS_COLORS[label];
+  const size = label === 'Idle' ? 4 : 6;
+  const dot = jsx('span', {
+    role: 'img', 'aria-label': label, title: sdk.Tip ? undefined : label,
+    style: { display: 'inline-block', flex: 'none', boxSizing: 'border-box', width: size, height: size, marginInline: (10 - size) / 2, borderRadius: '50%', backgroundColor: color || 'transparent', border: color ? undefined : '1px solid var(--ui-text-secondary)' },
   });
+  return sdk.Tip ? jsx(sdk.Tip, { label, children: dot }) : dot;
 }
 const rowStyle = { display: 'flex', width: '100%', gap: 18, justifyContent: 'space-between', textAlign: 'left', padding: '10px 4px', borderBottom: '1px solid var(--ui-stroke-secondary)', cursor: 'pointer' };
 const time = ms => new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' });
@@ -124,15 +127,16 @@ function Rail({ compact = false, excluded, saveExcluded }) {
     !rows.length && !q.isPending && !q.isError && jsx('p', { style: muted, children: profiles.length && !selected.length ? 'Select a profile to see its sessions.' : 'No recent sessions available.' }),
     jsx('ul', { 'aria-label': 'Recent sessions', style: { listStyle: 'none', padding: 0, margin: 0 }, children: rows.map(row => jsx('li', { children: jsxs('button', { type: 'button', style: compact ? { ...rowStyle, flexDirection: 'column', gap: 4 } : rowStyle, onClick: () => open(row), children: [
       jsxs('span', { style: { display: 'grid', gap: 3, minWidth: 0, overflowWrap: 'anywhere' }, children: [
-        jsxs('span', { style: { display: 'flex', alignItems: 'flex-start', gap: 6 }, children: [jsx(ProfileIcon, { route: row.route, size: 18, tooltip: true }), jsx('strong', { children: row.title })] }),
+        jsxs('span', { style: { display: 'flex', alignItems: 'flex-start', gap: 6 }, children: [
+          jsxs('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 4, flex: 'none' }, children: [
+            jsx(StateBadge, { status: row.status, unread: row.unread }), jsx(ProfileIcon, { route: row.route, size: 18, tooltip: true }),
+          ] }),
+          jsx('strong', { children: row.title }),
+        ] }),
         jsx('span', { style: muted, title: row.folder, children: `${row.project} · ${row.route.profile} · ${gateway(row.route)}` }),
         row.description && jsx('span', { style: muted, children: row.description }),
       ] }),
-      jsxs('span', { style: { ...muted, flexShrink: 0, textAlign: compact ? 'left' : 'right', fontSize: 12, ...(compact ? { display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '0 6px' } : {}) }, children: [
-        row.activity ? jsx('time', { dateTime: new Date(row.activity).toISOString(), children: time(row.activity) }) : 'Time unknown',
-        jsx('span', { style: { display: 'block' }, children: jsx(StateBadge, { status: row.status }) }),
-        row.unread && jsx('span', { style: { display: 'block' }, children: jsx(StateBadge, { status: 'Unread' }) }),
-      ] }),
+      jsx('span', { style: { ...muted, flexShrink: 0, fontSize: 12 }, children: row.activity ? jsx('time', { dateTime: new Date(row.activity).toISOString(), children: time(row.activity) }) : 'Time unknown' }),
     ] }) }, row.key)) }),
   ] }) });
 }

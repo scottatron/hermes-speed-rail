@@ -18,14 +18,20 @@ const loadPlugin = (host = {}, globals = {}) => runInNewContext(
 const route = (connectionId, profile = 'default') => ({ mode: 'remote', connectionId, profile });
 const session = (id, activity) => ({ id, last_active: activity });
 
-test('renders distinct state icons with readable labels', () => {
+test('renders one Chats-style status dot with accessible text', () => {
   const element = (type, props) => ({ type, props });
-  const { StateBadge } = loadPlugin({}, { jsx: element, jsxs: element });
-  for (const [status, icon] of [['Working', '▶'], ['Needs input', '!'], ['Stale', '↻'], ['Live status unavailable', '?'], ['', '·']]) {
-    const badge = StateBadge({ status });
-    assert.equal(badge.props.children[0].props.children, icon);
-    assert.equal(badge.props.children[0].props['aria-hidden'], true);
-    assert.equal(badge.props.children[1], status || 'No live activity');
+  const { StateBadge } = loadPlugin({}, { jsx: element, jsxs: element, sdk: {} });
+  for (const [status, unread, label, color] of [
+    ['Needs input', true, 'Needs input', 'var(--ui-warning, var(--ui-accent))'],
+    ['Working', true, 'Working', 'var(--ui-accent)'],
+    ['', true, 'Unread', 'var(--ui-success, var(--ui-accent))'],
+    ['Stale', false, 'Stale', 'transparent'],
+    ['Live status unavailable', true, 'Live status unavailable', 'transparent'],
+    ['', false, 'Idle', 'var(--ui-text-quaternary)'],
+  ]) {
+    const dot = StateBadge({ status, unread });
+    assert.equal(dot.props['aria-label'], label);
+    assert.equal(dot.props.style.backgroundColor, color);
   }
 });
 
@@ -161,7 +167,7 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   assert.deepEqual(orbs.map(({ props }) => [props.connectionId, props.profile, props.size]), [
     ['east', 'default', 24], ['west', 'default', 24], ['east', 'default', 18], ['west', 'default', 18],
   ]);
-  const tips = find(expand(render('dock')), node => node.type === Tip);
+  const tips = find(expand(render('dock')), node => node.type === Tip && node.props.label.startsWith('default · '));
   assert.deepEqual(tips.map(tip => [tip.props.label, tip.props.children.type]), [
     ['default · east', 'button'], ['default · west', 'button'], ['default · east', 'span'], ['default · west', 'span'],
   ]);
