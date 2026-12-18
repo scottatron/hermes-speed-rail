@@ -128,20 +128,16 @@ const STATUS_MOTION_CSS = `
 .rail-feed { font-family: var(--portal-font-body, inherit); }
 .rail-feed button { font-family: inherit; }
 .rail-session-row, .rail-session-list { border-radius: calc(var(--portal-sidebar-row-radius, var(--portal-radius-control, 6px)) + 2px); }
-.rail-session-row:is(:focus-visible, [aria-current="true"]) {
+.rail-session-row { isolation: isolate; }
+.rail-session-row:is(:focus-visible, [aria-current="true"])::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
   background: var(--portal-sidebar-row-selected, color-mix(in srgb, var(--ui-accent) 22%, transparent));
   box-shadow: var(--portal-sidebar-row-selected-shadow, inset 0 0 0 1px color-mix(in srgb, var(--ui-accent) 60%, transparent));
-  color: var(--portal-sidebar-row-selected-ink, inherit);
 }
+.rail-session-row:is(:focus-visible, [aria-current="true"]) { color: var(--portal-sidebar-row-selected-ink, inherit); }
 .rail-session-row:focus-visible { outline: 2px solid transparent; outline-offset: -2px; }
-.rail-session-row[aria-current="true"]:not(:focus-visible) {
-  background: var(--ui-row-open-background, color-mix(in srgb, var(--ui-accent) 12%, transparent));
-  box-shadow: none;
-}
-.rail-session-list:has(.rail-session-row:focus-visible) .rail-session-row[aria-current="true"]:not(:focus-visible) {
-  background: transparent;
-  box-shadow: none;
-}
+.rail-session-row[aria-current="true"]:not(:focus-visible)::before { opacity: 0.65; }
+.rail-session-list:has(.rail-session-row:focus-visible) .rail-session-row[aria-current="true"]:not(:focus-visible)::before { opacity: 0; }
 .rail-session-list:focus-visible { outline: 1px solid var(--portal-focus-ring-color, var(--ui-accent)); outline-offset: -1px; }
 @media (forced-colors: active) {
   .rail-session-row:focus-visible { outline-color: Highlight; }

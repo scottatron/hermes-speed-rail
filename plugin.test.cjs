@@ -352,9 +352,9 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   const spinnerCss = find(render('dock'), node => node.type === 'style').map(node => node.props.children).join('\n');
   assert.match(spinnerCss, /\.rail-feed[^}]*font-family: var\(--portal-font-body/);
   assert.match(spinnerCss, /\.rail-session-row[^}]*border-radius: calc\(var\(--portal-sidebar-row-radius[^;]* \+ 2px\)/);
-  assert.match(spinnerCss, /\.rail-session-row:is\(:focus-visible, \[aria-current="true"\]\)[^}]*--portal-sidebar-row-selected\b[^}]*--portal-sidebar-row-selected-shadow/s);
-  assert.match(spinnerCss, /\.rail-session-row\[aria-current="true"\]:not\(:focus-visible\)[^}]*--ui-row-open-background[^}]*box-shadow: none;/);
-  assert.match(spinnerCss, /\.rail-session-list:has\(\.rail-session-row:focus-visible\) \.rail-session-row\[aria-current="true"\]:not\(:focus-visible\)[^}]*background: transparent;[^}]*box-shadow: none;/);
+  assert.match(spinnerCss, /\.rail-session-row:is\(:focus-visible, \[aria-current="true"\]\)::before[^}]*--portal-sidebar-row-selected\b[^}]*--portal-sidebar-row-selected-shadow/s);
+  assert.match(spinnerCss, /\.rail-session-row\[aria-current="true"\]:not\(:focus-visible\)::before[^}]*opacity: 0\.65;/);
+  assert.match(spinnerCss, /\.rail-session-list:has\(\.rail-session-row:focus-visible\) \.rail-session-row\[aria-current="true"\]:not\(:focus-visible\)::before[^}]*opacity: 0;/);
   for (const marker of ['data-rail-working', 'data-rail-background', 'border-dashed', '.rail-run-orbit', 'prefers-reduced-motion', 'data-rail-read', 'grayscale(1)', '[class~="size-1"]']) {
     assert.ok(spinnerCss.includes(marker), marker);
   }
