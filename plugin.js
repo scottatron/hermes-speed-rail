@@ -143,7 +143,7 @@ function StateBadge({ status, unread }) {
   });
   return sdk.Tip ? jsx(sdk.Tip, { label, children: dot }) : dot;
 }
-const rowStyle = { display: 'flex', position: 'relative', width: '100%', gap: 18, justifyContent: 'space-between', textAlign: 'left', padding: '10px 26px 10px 8px', borderBottom: '1px solid var(--ui-stroke-secondary)', cursor: 'pointer' };
+const rowStyle = { display: 'flex', position: 'relative', width: '100%', gap: 18, justifyContent: 'space-between', textAlign: 'left', padding: '10px 30px 10px 8px', borderBottom: '1px solid var(--ui-stroke-secondary)', cursor: 'pointer' };
 const time = ms => new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' });
 function open(row) {
   Promise.resolve().then(() => host.openSession(row.id, { profile: row.route.targetProfile || row.route.profile, route: row.route }))
@@ -212,7 +212,7 @@ function Rail({ compact = false, excluded, saveExcluded, focus }) {
         jsx('span', { className: 'rail-run-label rail-run-job', children: 'Background job' }),
         jsx('span', { className: 'rail-run-label rail-run-subagents', children: 'Subagents working' }),
       ] }),
-      jsxs('span', { className: 'rail-status-slot', style: { position: 'absolute', right: 8, top: 10, width: 10, height: 18, display: 'grid', placeItems: 'center', transform: 'scale(1.5)' }, children: [
+      jsxs('span', { className: 'rail-status-slot', style: { position: 'absolute', right: 12, top: 10, width: 10, height: 18, display: 'grid', placeItems: 'center', transform: 'scale(1.5)' }, children: [
         jsx('span', { className: 'rail-status-original', style: { display: 'inline-flex' }, children:
           sdk.SessionStatusDot && !ambiguousIds.has(row.id) && (row.route.primary === true ? row.status !== 'Stale' : !row.status)
             ? jsx(sdk.SessionStatusDot, { storedSessionId: row.id })
