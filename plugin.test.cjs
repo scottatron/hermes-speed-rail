@@ -321,6 +321,7 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   sources[1].stale = true;
   delete sources[1].live;
   const spinnerCss = find(render('dock'), node => node.type === 'style').map(node => node.props.children).join('\n');
+  assert.match(spinnerCss, /\.rail-session-row:focus-visible[^}]*--portal-focus-ring-color[^}]*--portal-focus-ring-inset/s);
   for (const marker of ['data-rail-working', 'data-rail-background', 'border-dashed', '.rail-run-orbit', 'prefers-reduced-motion', 'data-rail-read', 'grayscale(1)', '[class~="size-1"]']) {
     assert.ok(spinnerCss.includes(marker), marker);
   }

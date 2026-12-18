@@ -124,7 +124,12 @@ const subagentMark = '[class~="border-dashed"][class~="border-(--ui-accent)"][ro
 const readMark = ':is([data-rail-read], [class~="size-1"][aria-hidden="true"])';
 const STATUS_MOTION_CSS = `
 @keyframes rail-status-orbit { to { rotate: 1turn; } }
-.rail-session-row:focus-visible, .rail-session-list:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: -2px; }
+.rail-session-row, .rail-session-list { border-radius: var(--portal-radius-control, 6px); }
+.rail-session-row:focus-visible, .rail-session-list:focus-visible {
+  outline: var(--portal-focus-ring-width, 2px) solid var(--portal-focus-ring-color, var(--sidebar-ring, var(--ui-accent)));
+  outline-offset: var(--portal-focus-ring-inset, -2px);
+}
+.rail-session-row:focus-visible:not([aria-current="true"]) { background-color: var(--ui-control-hover-background, transparent); }
 .rail-run-spinner, .rail-run-orbit, .rail-run-label { display: none; }
 .rail-run-spinner, .rail-run-orbit {
   position: absolute; inset: 0; margin: auto; width: 12px; height: 12px;
