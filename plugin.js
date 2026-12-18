@@ -342,7 +342,7 @@ function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusCo
     !rows.length && !q.isPending && !q.isError && jsx('p', { style: muted, children: profiles.length && !selected.length ? 'Select a profile to see its sessions.' : 'No recent sessions available.' }),
     // Like Desktop's remote screen, claim bare keys before type-to-focus and
     // opt out of terminal close routing. This applies only while Rail has focus.
-    jsx('ul', { ref: listRef, className: 'rail-session-list', 'aria-label': 'Recent sessions', 'data-terminal': '', 'data-remote-screen': '', tabIndex: rows.length ? 0 : -1, style: { listStyle: 'none', padding: 0, margin: 0 }, onKeyDown: onRailKeyDown, onBlur: event => {
+    jsx('ul', { ref: listRef, className: 'rail-session-list', 'aria-label': 'Recent sessions', 'data-rail-page': compact ? undefined : '', 'data-terminal': '', 'data-remote-screen': '', tabIndex: rows.length ? 0 : -1, style: { listStyle: 'none', padding: 0, margin: 0 }, onKeyDown: onRailKeyDown, onBlur: event => {
       if (!event.currentTarget.contains(event.relatedTarget)) vimPrefixes.delete(event.currentTarget);
     }, children: rows.map(row => {
       const current = row.id === focusedId && focusedOwner?.connectionId === (row.route.connectionId || 'local') && focusedOwner.profile === row.route.profile;
@@ -440,11 +440,23 @@ export default {
       };
       ctx.setTimeout(afterClose, 0);
     };
+    const toggleRailFocus = () => {
+      const list = document.activeElement?.closest('.rail-session-list');
+      if (!list) return focusRail();
+      vimPrefixes.delete(list);
+      if (list.hasAttribute('data-rail-page')) {
+        // The workspace composer isn't visible on Rail's full-page route.
+        host.navigate('/');
+        ctx.setTimeout(focusComposer, 32);
+      } else {
+        focusComposer();
+      }
+    };
     ctx.register({ id: 'page', area: ROUTES_AREA, data: { path: PATH }, render: () => jsx(Rail, { excluded, saveExcluded, focus, listRef, focusComposer }) });
     ctx.register({ id: 'nav', area: SIDEBAR_NAV_AREA, data: { path: PATH, label: 'Rail', codicon: 'timeline-view-icon' } });
     ctx.register({ id: 'open', area: PALETTE_AREA, data: { id: 'rail.open', label: 'Open Rail', keywords: ['activity', 'timeline', 'sessions'], run } });
     ctx.register({ id: 'focus', area: PALETTE_AREA, data: { id: 'rail.focus', label: 'Focus Rail', keywords: ['activity', 'timeline', 'keyboard'], run: focusRail } });
-    ctx.register({ id: 'focus-keybind', area: KEYBINDS_AREA, data: { id: 'rail.focus', label: 'Focus Rail', category: 'view', defaults: [], run: focusRail } });
+    ctx.register({ id: 'focus-keybind', area: KEYBINDS_AREA, data: { id: 'rail.focus', label: 'Focus Rail', category: 'view', defaults: ['mod+;'], run: toggleRailFocus } });
     for (const [id, label, direction] of [['previous', 'Rail: Move Up', -1], ['next', 'Rail: Move Down', 1]]) {
       ctx.register({ id, area: KEYBINDS_AREA, data: { id: `rail.${id}`, label, category: 'view', defaults: [], run: () => moveRailFocus(direction) } });
     }

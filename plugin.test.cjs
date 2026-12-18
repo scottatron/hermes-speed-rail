@@ -195,8 +195,7 @@ test('Focus Rail prefers the selected session and falls back to the first row', 
   const command = entries.find(entry => entry.area === areas.PALETTE_AREA && entry.data.id === 'rail.focus');
   assert.equal(command.data.label, 'Focus Rail');
   const keybind = entries.find(entry => entry.area === areas.KEYBINDS_AREA && entry.data.id === 'rail.focus');
-  assert.equal(keybind?.data.run, command.data.run);
-  assert.equal(keybind.data.defaults.length, 0);
+  assert.deepEqual(Array.from(keybind.data.defaults), ['mod+;']);
   keybind.data.run();
   assert.equal(focused, 'selected');
   selected = null;
@@ -209,6 +208,31 @@ test('Focus Rail prefers the selected session and falls back to the first row', 
   assert.deepEqual(navigations, ['/rail']);
   entries.find(entry => entry.id === 'page').render().props.listRef(list);
   assert.equal(focused, 'first');
+});
+
+test('Focus Rail shortcut toggles between the chosen row and the composer', () => {
+  const entries = [], actions = [], navigations = [];
+  const composer = { closest: () => null };
+  const doc = { activeElement: composer, querySelectorAll: () => [list] };
+  let fullPage = false;
+  const list = { getClientRects: () => [{}], closest: () => null, querySelector: () => row, hasAttribute: name => fullPage && name === 'data-rail-page' };
+  const row = { closest: selector => selector === '.rail-session-list' ? list : null, focus: () => { doc.activeElement = row; } };
+  const { plugin } = loadPlugin({ navigate: path => navigations.push(path) }, { atom: value => ({ get: () => value }), document: doc });
+  plugin.register({ register: entry => entries.push(entry), onEvent() {}, storage: new Map(), setTimeout: fn => fn(),
+    runAction: id => { actions.push(id); doc.activeElement = composer; } });
+  const shortcut = entries.find(entry => entry.id === 'focus-keybind').data.run;
+  shortcut();
+  assert.equal(doc.activeElement, row);
+  shortcut();
+  assert.equal(doc.activeElement, composer);
+  assert.deepEqual(actions, ['composer.focus']);
+  assert.deepEqual(navigations, []);
+  fullPage = true;
+  shortcut();
+  assert.equal(doc.activeElement, row);
+  shortcut();
+  assert.equal(doc.activeElement, composer);
+  assert.deepEqual(navigations, ['/']);
 });
 
 test('Focus Rail reveals the docked tab before considering the workspace page', () => {
