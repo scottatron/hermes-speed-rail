@@ -125,11 +125,16 @@ const readMark = ':is([data-rail-read], [class~="size-1"][aria-hidden="true"])';
 const STATUS_MOTION_CSS = `
 @keyframes rail-status-orbit { to { rotate: 1turn; } }
 .rail-session-row, .rail-session-list { border-radius: var(--portal-radius-control, 6px); }
-.rail-session-row:focus-visible, .rail-session-list:focus-visible {
-  outline: var(--portal-focus-ring-width, 2px) solid var(--portal-focus-ring-color, var(--sidebar-ring, var(--ui-accent)));
-  outline-offset: var(--portal-focus-ring-inset, -2px);
+.rail-session-row:is(:focus-visible, [aria-current="true"]) {
+  background: var(--portal-sidebar-row-selected, color-mix(in srgb, var(--ui-accent) 22%, transparent));
+  box-shadow: var(--portal-sidebar-row-selected-shadow, inset 0 0 0 1px color-mix(in srgb, var(--ui-accent) 60%, transparent));
+  color: var(--portal-sidebar-row-selected-ink, inherit);
 }
-.rail-session-row:focus-visible:not([aria-current="true"]) { background-color: var(--ui-control-hover-background, transparent); }
+.rail-session-row:focus-visible { outline: 2px solid transparent; outline-offset: -2px; }
+.rail-session-list:focus-visible { outline: 1px solid var(--portal-focus-ring-color, var(--ui-accent)); outline-offset: -1px; }
+@media (forced-colors: active) {
+  .rail-session-row:focus-visible { outline-color: Highlight; }
+}
 .rail-run-spinner, .rail-run-orbit, .rail-run-label { display: none; }
 .rail-run-spinner, .rail-run-orbit {
   position: absolute; inset: 0; margin: auto; width: 12px; height: 12px;
@@ -142,7 +147,8 @@ const STATUS_MOTION_CSS = `
 .rail-session-row:has(.rail-status-slot ${subagentMark}) :is(.rail-run-orbit, .rail-run-subagents) { display: inline-block; }
 .rail-session-row:has(.rail-status-slot :is(${workingMark}, ${jobMark}, ${subagentMark})) .rail-row-age { display: none; }
 .rail-status-slot:has(:is(${workingMark}, ${jobMark}, ${subagentMark})) > .rail-status-original { opacity: 0; }
-.rail-session-row:has(.rail-status-slot ${readMark}) :is(.rail-row-text, .rail-row-age) { opacity: 0.68; }
+.rail-session-row:where(:has(.rail-status-slot ${readMark})) :is(.rail-row-text, .rail-row-age) { opacity: 0.68; }
+.rail-session-row:is(:focus-visible, [aria-current="true"]) .rail-row-text { opacity: 1; }
 .rail-session-row[data-rail-cache-cold] .rail-profile-icon { filter: grayscale(1); }
 @media (prefers-reduced-motion: reduce) {
   :is(.rail-run-spinner, .rail-run-orbit) { animation: none; }
@@ -242,7 +248,7 @@ function Rail({ compact = false, excluded, saveExcluded, focus, listRef }) {
       moveRailFocus(event.key === 'ArrowUp' ? -1 : 1);
     }, children: rows.map(row => {
       const current = row.id === focusedId && focusedOwner?.connectionId === (row.route.connectionId || 'local') && focusedOwner.profile === row.route.profile;
-      const style = { ...rowStyle, ...(compact ? { flexDirection: 'column', gap: 4 } : {}), ...(current ? { backgroundColor: 'var(--ui-row-active-background)' } : {}) };
+      const style = compact ? { ...rowStyle, flexDirection: 'column', gap: 4 } : rowStyle;
       const cacheCold = Number.isFinite(row.cacheWarmUntil) && row.cacheWarmUntil * 1000 <= Date.now();
       return jsx('li', { children: jsxs('button', { type: 'button', className: 'rail-session-row', 'data-rail-cache-cold': cacheCold ? '' : undefined, 'aria-current': current ? 'true' : undefined, style, onClick: () => open(row), children: [
       jsxs('span', { style: { display: 'grid', gap: 3, minWidth: 0, overflowWrap: 'anywhere' }, children: [
