@@ -283,15 +283,16 @@ export default {
     };
     ctx.register({ id: 'dock', area: 'panes', title: 'Rail', data: { placement: 'right', width: '320px', dock: { pane: 'workspace', pos: 'right' } }, render: () => jsx(Rail, { compact: true, excluded, saveExcluded, focus }) });
     let focusOnOpen = false;
+    const focusFirstSession = list => (list.querySelector('.rail-session-row') || list).focus();
     const listRef = list => {
       if (list && focusOnOpen) {
         focusOnOpen = false;
-        list.focus();
+        focusFirstSession(list);
       }
     };
     const claimRailFocus = () => {
       const list = Array.from(document.querySelectorAll('.rail-session-list')).find(node => node.getClientRects().length && !node.closest('[inert]'));
-      if (list) list.focus();
+      if (list) focusFirstSession(list);
       else {
         focusOnOpen = true;
         run();

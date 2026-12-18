@@ -179,26 +179,27 @@ test('registers the Rail route, sidebar link, and working palette action', () =>
   assert.deepEqual(navigations, ['/rail']);
 });
 
-test('Focus Rail focuses a visible feed or opens the Rail page', () => {
+test('Focus Rail jumps to the first session in a visible or newly opened feed', () => {
   const entries = [];
   const navigations = [];
   const doc = { querySelectorAll: () => [list] };
   let visible = true;
-  let focused = false;
-  const list = { getClientRects: () => visible ? [{}] : [], closest: () => null, focus: () => { focused = true; } };
+  let focused;
+  const first = { focus: () => { focused = 'first'; } };
+  const list = { getClientRects: () => visible ? [{}] : [], closest: () => null, querySelector: () => first, focus: () => { focused = 'list'; } };
   const { plugin } = loadPlugin({ navigate: path => navigations.push(path) }, { jsx: (type, props) => ({ type, props }), atom: value => ({ get: () => value }), document: doc });
   plugin.register({ register: entry => entries.push(entry), onEvent() {}, storage: new Map(), setTimeout: fn => fn() });
   const command = entries.find(entry => entry.area === areas.PALETTE_AREA && entry.data.id === 'rail.focus');
   assert.equal(command.data.label, 'Focus Rail');
   command.data.run();
-  assert.equal(focused, true);
+  assert.equal(focused, 'first');
   assert.deepEqual(navigations, []);
   visible = false;
   focused = false;
   command.data.run();
   assert.deepEqual(navigations, ['/rail']);
   entries.find(entry => entry.id === 'page').render().props.listRef(list);
-  assert.equal(focused, true);
+  assert.equal(focused, 'first');
 });
 
 test('Focus Rail waits until the closing palette restores composer focus', () => {
@@ -207,7 +208,7 @@ test('Focus Rail waits until the closing palette restores composer focus', () =>
   const palette = { isConnected: true };
   const composer = {};
   const doc = { activeElement: { closest: () => palette }, querySelectorAll: () => [list] };
-  const list = { getClientRects: () => [{}], closest: () => null, focus: () => { doc.activeElement = list; } };
+  const list = { getClientRects: () => [{}], closest: () => null, querySelector: () => null, focus: () => { doc.activeElement = list; } };
   const { plugin } = loadPlugin({}, { atom: value => ({ get: () => value }), document: doc });
   plugin.register({ register: entry => entries.push(entry), onEvent() {}, storage: new Map(), setTimeout: fn => timers.push(fn) });
   entries.find(entry => entry.id === 'focus').data.run();
