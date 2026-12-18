@@ -277,6 +277,49 @@ test('Rail keyboard actions move focus without opening sessions or leaving the f
   assert.equal(doc.activeElement, rows[0]);
 });
 
+test('focused Rail list supports Vim motions without leaking prefixes across blur', () => {
+  const entries = [];
+  const doc = { activeElement: null };
+  const list = { querySelectorAll: () => rows, closest: () => list, contains: node => node === list || rows.includes(node) };
+  const rows = Array.from({ length: 5 }, () => ({ closest: () => list, focus() { doc.activeElement = this; } }));
+  const element = (type, props) => ({ type, props });
+  const { plugin } = loadPlugin({}, {
+    document: doc, jsx: element, jsxs: element,
+    atom: value => ({ get: () => value }), useValue: atom => atom.get(), useQuery: () => ({}),
+  });
+  plugin.register({ register: entry => entries.push(entry), onEvent() {}, storage: new Map() });
+  for (const id of ['dock', 'page']) {
+    const view = entries.find(entry => entry.id === id).render();
+    const feed = view.type(view.props).props.children;
+    const handlers = feed.props.children.find(node => node?.type === 'ul').props;
+    const press = (key, expected, modifiers = {}, handled = true) => {
+      let prevented = false;
+      let stopped = false;
+      handlers.onKeyDown({ key, currentTarget: list, target: doc.activeElement,
+        preventDefault: () => { prevented = true; }, stopPropagation: () => { stopped = true; }, ...modifiers });
+      assert.equal(doc.activeElement, expected, key);
+      assert.equal(prevented, handled, key);
+      assert.equal(stopped, handled, key);
+    };
+    doc.activeElement = rows[0];
+    press('j', rows[1]);
+    press('k', rows[0]);
+    press('3', rows[0]);
+    press('j', rows[3]);
+    press('g', rows[3]);
+    press('g', rows[0]);
+    press('9', rows[0]);
+    press('j', rows[4]);
+    press('2', rows[4]);
+    press('k', rows[2]);
+    press('j', rows[2], { ctrlKey: true }, false);
+    press('3', rows[2]);
+    handlers.onBlur({ currentTarget: list, relatedTarget: null });
+    press('j', rows[3]);
+    press('ArrowUp', rows[2]);
+  }
+});
+
 test('profile icon buttons filter both Rail views and preserve the selection on reload', async () => {
   const sources = ['east', 'west'].map(id => ({ route: { ...route(id), primary: id === 'east' }, stored: [{ ...session(id, 1), last_activity_description: id === 'east' ? 'Starting new turn' : 'Checking release notes' }], stale: id === 'west' }));
   const element = (type, props) => ({ type, props });

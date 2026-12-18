@@ -205,14 +205,35 @@ function open(row, afterOpen) {
     .then(afterOpen)
     .catch(error => host.notify({ kind: 'error', message: `Rail: ${error.message || error}` }));
 }
-function moveRailFocus(direction) {
+function moveRailFocus(direction, count = 1) {
   const focused = document.activeElement;
   const list = focused?.closest('.rail-session-list');
   if (!list) return;
   const rows = Array.from(list.querySelectorAll('.rail-session-row'));
   const current = rows.indexOf(focused);
-  const next = current < 0 ? (direction > 0 ? 0 : rows.length - 1) : current + direction;
+  const start = current < 0 ? (direction > 0 ? -1 : rows.length) : current;
+  const next = direction === 0 ? 0 : Math.max(0, Math.min(rows.length - 1, start + direction * count));
   rows[next]?.focus();
+}
+const vimPrefixes = new WeakMap();
+function onRailKeyDown(event) {
+  const { currentTarget: list, key } = event;
+  const prefix = vimPrefixes.get(list);
+  vimPrefixes.delete(list);
+  if (event.defaultPrevented || event.nativeEvent?.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const digit = /^[0-9]$/.test(key) && (key !== '0' || prefix?.count);
+  if (!digit && !['g', 'j', 'k', 'ArrowUp', 'ArrowDown'].includes(key)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (digit) {
+    vimPrefixes.set(list, { count: Math.min(Number.MAX_SAFE_INTEGER, (prefix?.count || 0) * 10 + Number(key)) });
+  } else if (key === 'g') {
+    if (event.repeat || !prefix?.g) vimPrefixes.set(list, { g: true });
+    else moveRailFocus(0);
+  } else {
+    const count = key === 'j' || key === 'k' ? prefix?.count : undefined;
+    moveRailFocus(key === 'k' || key === 'ArrowUp' ? -1 : 1, count);
+  }
 }
 function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusComposer }) {
   const q = useQuery({ queryKey: KEY, queryFn: () => {
@@ -263,11 +284,8 @@ function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusCo
     q.isError && jsx('p', { role: 'status', style: muted, children: q.data ? 'Refresh failed; showing the previous snapshot.' : 'Could not load gateway connections.' }),
     down.length > 0 && jsx('p', { role: 'status', style: muted, children: `Unavailable: ${down.join(', ')}` }),
     !rows.length && !q.isPending && !q.isError && jsx('p', { style: muted, children: profiles.length && !selected.length ? 'Select a profile to see its sessions.' : 'No recent sessions available.' }),
-    jsx('ul', { ref: listRef, className: 'rail-session-list', 'aria-label': 'Recent sessions', tabIndex: rows.length ? 0 : -1, style: { listStyle: 'none', padding: 0, margin: 0 }, onKeyDown: event => {
-      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
-      event.preventDefault();
-      event.stopPropagation();
-      moveRailFocus(event.key === 'ArrowUp' ? -1 : 1);
+    jsx('ul', { ref: listRef, className: 'rail-session-list', 'aria-label': 'Recent sessions', tabIndex: rows.length ? 0 : -1, style: { listStyle: 'none', padding: 0, margin: 0 }, onKeyDown: onRailKeyDown, onBlur: event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) vimPrefixes.delete(event.currentTarget);
     }, children: rows.map(row => {
       const current = row.id === focusedId && focusedOwner?.connectionId === (row.route.connectionId || 'local') && focusedOwner.profile === row.route.profile;
       const cacheCold = Number.isFinite(row.cacheWarmUntil) && row.cacheWarmUntil * 1000 <= Date.now();
