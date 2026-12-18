@@ -1,5 +1,5 @@
 import { jsx, jsxs } from 'react/jsx-runtime';
-import { host, atom, useValue, useQuery, queryClient, ROUTES_AREA, SIDEBAR_NAV_AREA, PALETTE_AREA } from '@hermes/plugin-sdk';
+import { host, atom, useValue, useQuery, queryClient, ROUTES_AREA, SIDEBAR_NAV_AREA, PALETTE_AREA, KEYBINDS_AREA } from '@hermes/plugin-sdk';
 import * as sdk from '@hermes/plugin-sdk';
 
 // Routing pattern informed by the MIT-licensed Hermes Session Inbox.
@@ -124,6 +124,7 @@ const subagentMark = '[class~="border-dashed"][class~="border-(--ui-accent)"][ro
 const readMark = ':is([data-rail-read], [class~="size-1"][aria-hidden="true"])';
 const STATUS_MOTION_CSS = `
 @keyframes rail-status-orbit { to { rotate: 1turn; } }
+.rail-session-row:focus-visible, .rail-session-list:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: -2px; }
 .rail-run-spinner, .rail-run-orbit, .rail-run-label { display: none; }
 .rail-run-spinner, .rail-run-orbit {
   position: absolute; inset: 0; margin: auto; width: 12px; height: 12px;
@@ -175,6 +176,15 @@ function open(row) {
   Promise.resolve().then(() => host.openSession(row.id, { profile: row.route.targetProfile || row.route.profile, route: row.route }))
     .catch(error => host.notify({ kind: 'error', message: `Rail: ${error.message || error}` }));
 }
+function moveRailFocus(direction) {
+  const focused = document.activeElement;
+  const list = focused?.closest('.rail-session-list');
+  if (!list) return;
+  const rows = Array.from(list.querySelectorAll('.rail-session-row'));
+  const current = rows.indexOf(focused);
+  const next = current < 0 ? (direction > 0 ? 0 : rows.length - 1) : current + direction;
+  rows[next]?.focus();
+}
 function Rail({ compact = false, excluded, saveExcluded, focus }) {
   const q = useQuery({ queryKey: KEY, queryFn: () => load(queryClient.getQueryData(KEY)?.sources), refetchInterval: 15000, retry: false });
   const focusedId = useValue(focus.id);
@@ -220,7 +230,12 @@ function Rail({ compact = false, excluded, saveExcluded, focus }) {
     q.isError && jsx('p', { role: 'status', style: muted, children: q.data ? 'Refresh failed; showing the previous snapshot.' : 'Could not load gateway connections.' }),
     down.length > 0 && jsx('p', { role: 'status', style: muted, children: `Unavailable: ${down.join(', ')}` }),
     !rows.length && !q.isPending && !q.isError && jsx('p', { style: muted, children: profiles.length && !selected.length ? 'Select a profile to see its sessions.' : 'No recent sessions available.' }),
-    jsx('ul', { 'aria-label': 'Recent sessions', style: { listStyle: 'none', padding: 0, margin: 0 }, children: rows.map(row => {
+    jsx('ul', { className: 'rail-session-list', 'aria-label': 'Recent sessions', tabIndex: rows.length ? 0 : undefined, style: { listStyle: 'none', padding: 0, margin: 0 }, onKeyDown: event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      moveRailFocus(event.key === 'ArrowUp' ? -1 : 1);
+    }, children: rows.map(row => {
       const current = row.id === focusedId && focusedOwner?.connectionId === (row.route.connectionId || 'local') && focusedOwner.profile === row.route.profile;
       const style = { ...rowStyle, ...(compact ? { flexDirection: 'column', gap: 4 } : {}), ...(current ? { backgroundColor: 'var(--ui-row-active-background)' } : {}) };
       const cacheCold = Number.isFinite(row.cacheWarmUntil) && row.cacheWarmUntil * 1000 <= Date.now();
@@ -270,6 +285,9 @@ export default {
     ctx.register({ id: 'page', area: ROUTES_AREA, data: { path: PATH }, render: () => jsx(Rail, { excluded, saveExcluded, focus }) });
     ctx.register({ id: 'nav', area: SIDEBAR_NAV_AREA, data: { path: PATH, label: 'Rail', codicon: 'timeline-view-icon' } });
     ctx.register({ id: 'open', area: PALETTE_AREA, data: { id: 'rail.open', label: 'Open Rail', keywords: ['activity', 'timeline', 'sessions'], run } });
+    for (const [id, label, direction] of [['previous', 'Rail: Move Up', -1], ['next', 'Rail: Move Down', 1]]) {
+      ctx.register({ id, area: KEYBINDS_AREA, data: { id: `rail.${id}`, label, category: 'view', defaults: [], run: () => moveRailFocus(direction) } });
+    }
     let pending = false;
     for (const type of ['message.start', 'message.complete', 'session.started', 'session.updated', 'session.closed', 'approval.request', 'approval.settled', 'clarify.request', 'gateway.ready']) {
       ctx.onEvent(type, () => {

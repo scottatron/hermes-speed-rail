@@ -10,7 +10,7 @@ const source = readFileSync(filename, 'utf8')
   .replace(/^import .*;$/gm, '')
   .replace(/^export (?=(?:async )?function )/gm, '')
   .replace(/^export default /m, 'const plugin = ');
-const areas = { ROUTES_AREA: Symbol('routes'), SIDEBAR_NAV_AREA: Symbol('sidebar'), PALETTE_AREA: Symbol('palette') };
+const areas = { ROUTES_AREA: Symbol('routes'), SIDEBAR_NAV_AREA: Symbol('sidebar'), PALETTE_AREA: Symbol('palette'), KEYBINDS_AREA: Symbol('keybinds') };
 const loadPlugin = (host = {}, globals = {}) => runInNewContext(
   `${source}\n;({ timeline, load, plugin, StateBadge });`,
   { host, setTimeout, clearTimeout, ...areas, ...globals }, { filename },
@@ -163,7 +163,7 @@ test('registers the Rail route, sidebar link, and working palette action', () =>
   plugin.register({ register: entry => registrations.push(entry), onEvent() {}, storage: new Map() });
   assert.equal(plugin.id, 'rail');
   const byArea = new Map(registrations.map(entry => [entry.area, entry]));
-  assert.equal(registrations.length, 4);
+  assert.equal(registrations.length, 6);
   const dock = byArea.get('panes');
   assert.equal(dock.title, 'Rail');
   assert.equal(dock.data.placement, 'right');
@@ -177,6 +177,31 @@ test('registers the Rail route, sidebar link, and working palette action', () =>
   assert.equal(action.id, 'rail.open');
   action.run();
   assert.deepEqual(navigations, ['/rail']);
+});
+
+test('Rail keyboard actions move focus without opening sessions or leaving the feed', () => {
+  const entries = [];
+  const doc = { activeElement: null };
+  const list = { querySelectorAll: () => rows, closest: () => list };
+  const rows = [0, 1, 2].map(i => ({
+    closest: () => list,
+    focus: () => { doc.activeElement = rows[i]; },
+  }));
+  const { plugin } = loadPlugin({}, { atom: value => ({ get: () => value }), document: doc });
+  plugin.register({ register: entry => entries.push(entry), onEvent() {}, storage: new Map() });
+  const actions = new Map(entries.filter(e => e.area === areas.KEYBINDS_AREA).map(e => [e.data.id, e.data.run]));
+  const up = actions.get('rail.previous');
+  const down = actions.get('rail.next');
+  down();
+  assert.equal(doc.activeElement, null);
+  doc.activeElement = list;
+  down();
+  assert.equal(doc.activeElement, rows[0]);
+  down();
+  assert.equal(doc.activeElement, rows[1]);
+  up();
+  up();
+  assert.equal(doc.activeElement, rows[0]);
 });
 
 test('profile icon buttons filter both Rail views and preserve the selection on reload', () => {

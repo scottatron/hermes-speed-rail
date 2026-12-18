@@ -6,6 +6,8 @@ Rail uses the Desktop SDK and your existing gateway connections. It does not cre
 
 Click a profile icon above the feed to show or hide its sessions. A checkmark means the profile is included. Rail uses Hermes profile artwork in the filter and next to session titles, with initials on older Desktop versions. Profiles with the same name on different gateways can be toggled separately. The dock and full page share the saved filter. All profiles are included by default. This changes what Rail displays, not what it fetches.
 
+Tab into the session list and press **↑** or **↓** to move between visible rows. Press **Enter** to open the focused session. To add alternate shortcuts, bind **Rail: Move Up** and **Rail: Move Down** in Desktop’s **Settings → Keyboard Shortcuts**. The actions only move focus within Rail.
+
 ## Development
 
 Run `node --check plugin.js` to check syntax. Rail is a standalone Desktop plugin with no build step; the SDK is supplied by Hermes Desktop at runtime.
