@@ -282,7 +282,7 @@ function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusCo
           jsx(ProfileIcon, { route: row.route, size: 18, tooltip: profileLabel(row.route, gatewayLabels) }),
           jsx('strong', { className: 'rail-row-text', children: row.title }),
         ] }),
-        jsx('span', { className: 'rail-row-text', style: muted, title: row.folder, children: `${row.project} · ${profileLabel(row.route, gatewayLabels)}` }),
+        jsx('span', { className: 'rail-row-text', style: muted, title: row.folder, children: `${gateway(row.route, gatewayLabels)} · ${row.route.profile} · ${row.project}` }),
         row.description && jsx('span', { className: 'rail-row-text', style: muted, children: row.description }),
       ] }),
       jsxs('span', { style: { ...muted, flexShrink: 0, fontSize: 12 }, children: [

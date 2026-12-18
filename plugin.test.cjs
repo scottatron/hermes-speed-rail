@@ -334,7 +334,7 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   const options = toggles(render('dock'));
   assert.equal(options.length, 2);
   assert.equal(options[1].props['aria-label'], 'default · Talaria');
-  assert.equal(find(render('dock'), node => node.props.children === 'No project · default · Talaria').length, 1);
+  assert.equal(find(render('dock'), node => node.props.children === 'Talaria · default · No project').length, 1);
   assert.equal(find(render('dock'), node => node.props.children === 'Unavailable: default · Talaria').length, 1);
   const expand = node => Array.isArray(node) ? node.map(expand) : typeof node?.type === 'function'
     ? expand(node.type(node.props)) : node?.props ? { ...node, props: { ...node.props, children: expand(node.props.children) } } : node;
