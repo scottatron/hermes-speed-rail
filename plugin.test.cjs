@@ -275,17 +275,23 @@ test('Rail keyboard actions move focus without opening sessions or leaving the f
   assert.equal(doc.activeElement, rows[0]);
 });
 
-test('profile icon buttons filter both Rail views and preserve the selection on reload', () => {
+test('profile icon buttons filter both Rail views and preserve the selection on reload', async () => {
   const sources = ['east', 'west'].map(id => ({ route: { ...route(id), primary: id === 'east' }, stored: [session(id, 1)], stale: id === 'west' }));
   const element = (type, props) => ({ type, props });
   const storage = new Map();
   const AgentOrb = Symbol('AgentOrb');
   const Tip = Symbol('Tip');
   const SessionStatusDot = Symbol('SessionStatusDot');
+  const actions = [];
+  const opened = [];
+  let finishOpen;
   const focus = { id: 'east', owner: { connectionId: 'east', profile: 'default' } };
   const mount = () => {
     const registrations = [];
-    const { plugin, timeline } = loadPlugin({ state: {
+    const { plugin, timeline } = loadPlugin({ openSession: (id, options) => {
+      opened.push([id, options.route.connectionId]);
+      return new Promise(resolve => { finishOpen = resolve; });
+    }, state: {
       focusedStoredSessionId: { get: () => focus.id }, focusedSessionOwner: { get: () => focus.owner },
     } }, {
       jsx: element, jsxs: element,
@@ -294,7 +300,7 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
       useValue: atom => atom.get(),
       useQuery: () => ({ data: { sources, rows: timeline(sources) } }),
     });
-    plugin.register({ register: entry => registrations.push(entry), onEvent() {}, storage });
+    plugin.register({ register: entry => registrations.push(entry), onEvent() {}, storage, runAction: id => actions.push(id) });
     return id => {
       const view = registrations.find(entry => entry.id === id).render();
       return view.type(view.props);
@@ -382,4 +388,14 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   assert.equal(find(render('page'), node => node.props.children === 'Include all').length, 0);
   for (const toggle of toggles(render('page'))) toggle.props.onClick();
   assert.equal(rows(render('dock')), 2);
+  const selected = current('dock')[0];
+  const event = { key: 'Enter', preventDefault() { this.prevented = true; }, stopPropagation() {} };
+  selected.props.onKeyDown(event);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(event.prevented, true);
+  assert.deepEqual(opened, [['west', 'west']]);
+  assert.deepEqual(actions, []);
+  finishOpen();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(actions, ['composer.focus']);
 });

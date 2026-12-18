@@ -194,8 +194,9 @@ function StateBadge({ status, unread }) {
 }
 const rowStyle = { display: 'flex', position: 'relative', width: '100%', gap: 18, justifyContent: 'space-between', textAlign: 'left', padding: '12px 32px 12px 10px', borderBottom: '1px solid var(--ui-stroke-secondary)', cursor: 'pointer' };
 const time = ms => new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' });
-function open(row) {
+function open(row, afterOpen) {
   Promise.resolve().then(() => host.openSession(row.id, { profile: row.route.targetProfile || row.route.profile, route: row.route }))
+    .then(afterOpen)
     .catch(error => host.notify({ kind: 'error', message: `Rail: ${error.message || error}` }));
 }
 function moveRailFocus(direction) {
@@ -207,7 +208,7 @@ function moveRailFocus(direction) {
   const next = current < 0 ? (direction > 0 ? 0 : rows.length - 1) : current + direction;
   rows[next]?.focus();
 }
-function Rail({ compact = false, excluded, saveExcluded, focus, listRef }) {
+function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusComposer }) {
   const q = useQuery({ queryKey: KEY, queryFn: () => load(queryClient.getQueryData(KEY)?.sources), refetchInterval: 15000, retry: false });
   const focusedId = useValue(focus.id);
   const focusedOwner = useValue(focus.owner);
@@ -261,7 +262,12 @@ function Rail({ compact = false, excluded, saveExcluded, focus, listRef }) {
       const current = row.id === focusedId && focusedOwner?.connectionId === (row.route.connectionId || 'local') && focusedOwner.profile === row.route.profile;
       const style = compact ? { ...rowStyle, flexDirection: 'column', gap: 4 } : rowStyle;
       const cacheCold = Number.isFinite(row.cacheWarmUntil) && row.cacheWarmUntil * 1000 <= Date.now();
-      return jsx('li', { children: jsxs('button', { type: 'button', className: 'rail-session-row', 'data-rail-cache-cold': cacheCold ? '' : undefined, 'aria-current': current ? 'true' : undefined, style, onClick: () => open(row), children: [
+      return jsx('li', { children: jsxs('button', { type: 'button', className: 'rail-session-row', 'data-rail-cache-cold': cacheCold ? '' : undefined, 'aria-current': current ? 'true' : undefined, style, onClick: () => open(row), onKeyDown: event => {
+        if (event.key !== 'Enter' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent?.isComposing) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat) open(row, focusComposer);
+      }, children: [
       jsxs('span', { style: { display: 'grid', gap: 3, minWidth: 0, overflowWrap: 'anywhere' }, children: [
         jsxs('span', { style: { display: 'flex', alignItems: 'flex-start', gap: 6 }, children: [
           jsx(ProfileIcon, { route: row.route, size: 18, tooltip: true }),
@@ -303,7 +309,8 @@ export default {
       id: host.state?.focusedStoredSessionId ?? atom(null),
       owner: host.state?.focusedSessionOwner ?? atom(null),
     };
-    ctx.register({ id: 'dock', area: 'panes', title: 'Rail', data: { placement: 'right', width: '320px', dock: { pane: 'workspace', pos: 'right' } }, render: () => jsx(Rail, { compact: true, excluded, saveExcluded, focus }) });
+    const focusComposer = () => ctx.runAction?.('composer.focus');
+    ctx.register({ id: 'dock', area: 'panes', title: 'Rail', data: { placement: 'right', width: '320px', dock: { pane: 'workspace', pos: 'right' } }, render: () => jsx(Rail, { compact: true, excluded, saveExcluded, focus, focusComposer }) });
     let focusOnOpen = false;
     const focusSession = list => (list.querySelector('.rail-session-row[aria-current="true"]') || list.querySelector('.rail-session-row') || list).focus();
     const listRef = list => {
@@ -346,7 +353,7 @@ export default {
       };
       ctx.setTimeout(afterClose, 0);
     };
-    ctx.register({ id: 'page', area: ROUTES_AREA, data: { path: PATH }, render: () => jsx(Rail, { excluded, saveExcluded, focus, listRef }) });
+    ctx.register({ id: 'page', area: ROUTES_AREA, data: { path: PATH }, render: () => jsx(Rail, { excluded, saveExcluded, focus, listRef, focusComposer }) });
     ctx.register({ id: 'nav', area: SIDEBAR_NAV_AREA, data: { path: PATH, label: 'Rail', codicon: 'timeline-view-icon' } });
     ctx.register({ id: 'open', area: PALETTE_AREA, data: { id: 'rail.open', label: 'Open Rail', keywords: ['activity', 'timeline', 'sessions'], run } });
     ctx.register({ id: 'focus', area: PALETTE_AREA, data: { id: 'rail.focus', label: 'Focus Rail', keywords: ['activity', 'timeline', 'keyboard'], run: focusRail } });
