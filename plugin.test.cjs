@@ -210,13 +210,18 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   const nativeDots = view => find(expand(view), node => node.type === SessionStatusDot);
   assert.deepEqual(nativeDots(render('dock')).map(dot => dot.props.storedSessionId), ['east']);
   const spinnerCss = find(render('dock'), node => node.type === 'style').map(node => node.props.children).join('\n');
-  for (const marker of ['data-rail-working', 'border-dashed', '--ui-text-tertiary', 'prefers-reduced-motion']) {
+  for (const marker of ['data-rail-working', 'data-rail-background', 'border-dashed', '.rail-run-orbit', 'prefers-reduced-motion']) {
     assert.ok(spinnerCss.includes(marker), marker);
   }
   for (const view of ['dock', 'page']) {
     const rowButtons = find(expand(render(view)), node => node.type === 'li').map(row => row.props.children);
     assert.equal(rowButtons.length, 2);
     for (const button of rowButtons) {
+      const glyphs = find(button, node => node.type === 'svg').map(node => node.props.className);
+      assert.deepEqual(glyphs, ['rail-run-spinner', 'rail-run-orbit']);
+      for (const label of ['Working', 'Background job', 'Subagents working']) {
+        assert.equal(find(button, node => node.props.children === label).length, 1);
+      }
       assert.equal(button.props.children.at(-1).props.style.position, 'absolute');
       assert.equal(button.props.style.padding, '10px 26px 10px 8px');
       assert.equal(button.props.children.at(-1).props.style.right, 8);

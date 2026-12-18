@@ -91,24 +91,39 @@ const STATUS_COLORS = {
 };
 // Desktop exposes the live dot, but not Chats' spinner or its state atom.
 // Match the native dot's rendered variants; if they change, the dot still works.
+const workingMark = ':is([data-rail-working], [class~="bg-(--ui-accent)"][role="status"], [class~="border-(--ui-accent)"][role="status"]:not([class~="border-dashed"]))';
+const jobMark = ':is([data-rail-background], [class~="border-(--ui-text-tertiary)"][role="status"])';
+const subagentMark = '[class~="border-dashed"][class~="border-(--ui-accent)"][role="status"]';
 const STATUS_MOTION_CSS = `
 @keyframes rail-status-orbit { to { rotate: 1turn; } }
-.rail-status-slot:has([data-rail-working], [data-rail-background], [class~="bg-(--ui-accent)"][role="status"], [class~="border-(--ui-accent)"][role="status"], [class~="border-(--ui-text-tertiary)"][role="status"])::after {
-  content: ''; position: absolute; inset: 0; margin: auto; box-sizing: border-box; width: 11px; height: 11px;
-  border: 1px solid transparent; border-top-color: var(--ui-accent); border-right-color: var(--ui-accent);
-  border-radius: 50%; pointer-events: none; animation: rail-status-orbit 1s linear infinite;
+.rail-run-spinner, .rail-run-orbit, .rail-run-label { display: none; }
+.rail-run-spinner, .rail-run-orbit {
+  position: absolute; inset: 0; margin: auto; width: 12px; height: 12px;
+  color: var(--ui-accent); pointer-events: none; animation: rail-status-orbit 1s linear infinite;
 }
-.rail-status-slot:has([data-rail-background], [class~="border-dashed"][role="status"], [class~="border-(--ui-text-tertiary)"][role="status"])::after {
-  border-right-color: transparent; animation-duration: 2s;
-}
-.rail-status-slot:has([data-rail-background], [class~="border-(--ui-text-tertiary)"][role="status"])::after {
-  border-top-color: var(--ui-text-tertiary);
-}
+.rail-run-orbit { animation-duration: 2s; }
+.rail-run-label { color: var(--ui-accent); }
+.rail-session-row:has(.rail-status-slot ${workingMark}) :is(.rail-run-spinner, .rail-run-working),
+.rail-session-row:has(.rail-status-slot ${jobMark}) :is(.rail-run-orbit, .rail-run-job),
+.rail-session-row:has(.rail-status-slot ${subagentMark}) :is(.rail-run-orbit, .rail-run-subagents) { display: inline-block; }
+.rail-session-row:has(.rail-status-slot :is(${workingMark}, ${jobMark}, ${subagentMark})) .rail-row-age { display: none; }
+.rail-status-slot:has(:is(${workingMark}, ${jobMark}, ${subagentMark})) > .rail-status-original { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
-  .rail-status-slot::after { animation: none !important; }
+  :is(.rail-run-spinner, .rail-run-orbit) { animation: none; }
 }
-[data-renderer-animations-paused] .rail-status-slot::after { animation: none !important; }
+[data-renderer-animations-paused] :is(.rail-run-spinner, .rail-run-orbit) { animation: none; }
 `;
+function RunningGlyphs() {
+  return [
+    jsxs('svg', { className: 'rail-run-spinner', viewBox: '0 0 10 10', 'aria-hidden': true, children: [
+      jsx('circle', { cx: 5, cy: 5, r: 4, fill: 'none', stroke: 'currentColor', strokeOpacity: 0.25, strokeWidth: 1.6 }),
+      jsx('path', { d: 'M5 1a4 4 0 0 1 4 4', fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeWidth: 1.6 }),
+    ] }, 'spinner'),
+    jsx('svg', { className: 'rail-run-orbit', viewBox: '0 0 10 10', 'aria-hidden': true, children:
+      jsx('circle', { cx: 5, cy: 5, r: 3.8, fill: 'none', stroke: 'currentColor', strokeDasharray: '1.6 2.4', strokeLinecap: 'round', strokeWidth: 1.6 }),
+    }, 'orbit'),
+  ];
+}
 function StateBadge({ status, unread }) {
   // Like Chats, live activity takes precedence over unread. Keep unavailable
   // data visibly distinct from an idle session.
@@ -176,7 +191,7 @@ function Rail({ compact = false, excluded, saveExcluded, focus }) {
     jsx('ul', { 'aria-label': 'Recent sessions', style: { listStyle: 'none', padding: 0, margin: 0 }, children: rows.map(row => {
       const current = row.id === focusedId && focusedOwner?.connectionId === (row.route.connectionId || 'local') && focusedOwner.profile === row.route.profile;
       const style = { ...rowStyle, ...(compact ? { flexDirection: 'column', gap: 4 } : {}), ...(current ? { backgroundColor: 'var(--ui-row-active-background)' } : {}) };
-      return jsx('li', { children: jsxs('button', { type: 'button', 'aria-current': current ? 'true' : undefined, style, onClick: () => open(row), children: [
+      return jsx('li', { children: jsxs('button', { type: 'button', className: 'rail-session-row', 'aria-current': current ? 'true' : undefined, style, onClick: () => open(row), children: [
       jsxs('span', { style: { display: 'grid', gap: 3, minWidth: 0, overflowWrap: 'anywhere' }, children: [
         jsxs('span', { style: { display: 'flex', alignItems: 'flex-start', gap: 6 }, children: [
           jsx(ProfileIcon, { route: row.route, size: 18, tooltip: true }),
@@ -185,12 +200,20 @@ function Rail({ compact = false, excluded, saveExcluded, focus }) {
         jsx('span', { style: muted, title: row.folder, children: `${row.project} · ${row.route.profile} · ${gateway(row.route)}` }),
         row.description && jsx('span', { style: muted, children: row.description }),
       ] }),
-      jsx('span', { style: { ...muted, flexShrink: 0, fontSize: 12 }, children: row.activity ? jsx('time', { dateTime: new Date(row.activity).toISOString(), children: time(row.activity) }) : 'Time unknown' }),
-      jsx('span', { className: 'rail-status-slot', style: { position: 'absolute', right: 8, top: 10, width: 10, height: 18, display: 'grid', placeItems: 'center', transform: 'scale(1.5)' }, children:
-        sdk.SessionStatusDot && row.route.primary === true && row.status !== 'Stale' && !ambiguousIds.has(row.id)
-          ? jsx(sdk.SessionStatusDot, { storedSessionId: row.id })
-          : jsx(StateBadge, { status: row.status, unread: row.unread }),
-      }),
+      jsxs('span', { style: { ...muted, flexShrink: 0, fontSize: 12 }, children: [
+        jsx('span', { className: 'rail-row-age', children: row.activity ? jsx('time', { dateTime: new Date(row.activity).toISOString(), children: time(row.activity) }) : 'Time unknown' }),
+        jsx('span', { className: 'rail-run-label rail-run-working', children: 'Working' }),
+        jsx('span', { className: 'rail-run-label rail-run-job', children: 'Background job' }),
+        jsx('span', { className: 'rail-run-label rail-run-subagents', children: 'Subagents working' }),
+      ] }),
+      jsxs('span', { className: 'rail-status-slot', style: { position: 'absolute', right: 8, top: 10, width: 10, height: 18, display: 'grid', placeItems: 'center', transform: 'scale(1.5)' }, children: [
+        jsx('span', { className: 'rail-status-original', style: { display: 'inline-flex' }, children:
+          sdk.SessionStatusDot && row.route.primary === true && row.status !== 'Stale' && !ambiguousIds.has(row.id)
+            ? jsx(sdk.SessionStatusDot, { storedSessionId: row.id })
+            : jsx(StateBadge, { status: row.status, unread: row.unread }),
+        }),
+        jsx(RunningGlyphs, {}),
+      ] }),
       ] }) }, row.key);
     }) }),
   ] }) });
