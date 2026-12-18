@@ -345,6 +345,7 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   delete sources[1].live;
   const spinnerCss = find(render('dock'), node => node.type === 'style').map(node => node.props.children).join('\n');
   assert.match(spinnerCss, /\.rail-session-row:is\(:focus-visible, \[aria-current="true"\]\)[^}]*--portal-sidebar-row-selected\b[^}]*--portal-sidebar-row-selected-shadow/s);
+  assert.match(spinnerCss, /\.rail-session-list:has\(\.rail-session-row:focus-visible\) \.rail-session-row\[aria-current="true"\]:not\(:focus-visible\)[^}]*background: transparent;[^}]*box-shadow: none;/);
   for (const marker of ['data-rail-working', 'data-rail-background', 'border-dashed', '.rail-run-orbit', 'prefers-reduced-motion', 'data-rail-read', 'grayscale(1)', '[class~="size-1"]']) {
     assert.ok(spinnerCss.includes(marker), marker);
   }

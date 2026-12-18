@@ -132,6 +132,10 @@ const STATUS_MOTION_CSS = `
   color: var(--portal-sidebar-row-selected-ink, inherit);
 }
 .rail-session-row:focus-visible { outline: 2px solid transparent; outline-offset: -2px; }
+.rail-session-list:has(.rail-session-row:focus-visible) .rail-session-row[aria-current="true"]:not(:focus-visible) {
+  background: transparent;
+  box-shadow: none;
+}
 .rail-session-list:focus-visible { outline: 1px solid var(--portal-focus-ring-color, var(--ui-accent)); outline-offset: -1px; }
 @media (forced-colors: active) {
   .rail-session-row:focus-visible { outline-color: Highlight; }
