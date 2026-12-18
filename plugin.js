@@ -75,6 +75,26 @@ const STATUS_COLORS = {
   'Unread': 'var(--ui-success, var(--ui-accent))',
   'Idle': 'var(--ui-text-quaternary)',
 };
+// Desktop exposes the live dot, but not Chats' spinner or its state atom.
+// Match the native dot's rendered variants; if they change, the dot still works.
+const STATUS_MOTION_CSS = `
+@keyframes rail-status-orbit { to { rotate: 1turn; } }
+.rail-status-slot:has([data-rail-working], [class~="bg-(--ui-accent)"][role="status"], [class~="border-(--ui-accent)"][role="status"], [class~="border-(--ui-text-tertiary)"][role="status"])::after {
+  content: ''; position: absolute; inset: 0; margin: auto; box-sizing: border-box; width: 11px; height: 11px;
+  border: 1px solid transparent; border-top-color: var(--ui-accent); border-right-color: var(--ui-accent);
+  border-radius: 50%; pointer-events: none; animation: rail-status-orbit 1s linear infinite;
+}
+.rail-status-slot:has([class~="border-dashed"][role="status"], [class~="border-(--ui-text-tertiary)"][role="status"])::after {
+  border-right-color: transparent; animation-duration: 2s;
+}
+.rail-status-slot:has([class~="border-(--ui-text-tertiary)"][role="status"])::after {
+  border-top-color: var(--ui-text-tertiary);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail-status-slot::after { animation: none !important; }
+}
+[data-renderer-animations-paused] .rail-status-slot::after { animation: none !important; }
+`;
 function StateBadge({ status, unread }) {
   // Like Chats, live activity takes precedence over unread. Keep unavailable
   // data visibly distinct from an idle session.
@@ -83,6 +103,7 @@ function StateBadge({ status, unread }) {
   const size = label === 'Idle' ? 4 : 6;
   const dot = jsx('span', {
     role: 'img', 'aria-label': label, title: sdk.Tip ? undefined : label,
+    'data-rail-working': label === 'Working' ? '' : undefined,
     style: { display: 'inline-block', flex: 'none', boxSizing: 'border-box', width: size, height: size, marginInline: (10 - size) / 2, borderRadius: '50%', backgroundColor: color || 'transparent', border: color ? undefined : '1px solid var(--ui-text-secondary)' },
   });
   return sdk.Tip ? jsx(sdk.Tip, { label, children: dot }) : dot;
@@ -111,6 +132,7 @@ function Rail({ compact = false, excluded, saveExcluded }) {
   }
   const down = selected.filter(s => s.stale).map(s => `${s.route.profile} · ${gateway(s.route)}`);
   return jsx('div', { style: { height: '100%', overflowY: 'auto' }, children: jsxs('section', { style: { width: '100%', maxWidth: '960px', marginInline: 'auto', boxSizing: 'border-box', padding: compact ? '8px 12px' : '16px 22px' }, children: [
+    jsx('style', { children: STATUS_MOTION_CSS }),
     !compact && jsx('h1', { style: { fontSize: 20, fontWeight: 600, marginBottom: 12 }, children: 'Rail' }),
     profiles.length > 0 && jsx('div', { role: 'group', 'aria-label': 'Filter by profile', style: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 12 }, children: profiles.map(source => {
         const { route } = source;
@@ -144,7 +166,7 @@ function Rail({ compact = false, excluded, saveExcluded }) {
         row.description && jsx('span', { style: muted, children: row.description }),
       ] }),
       jsx('span', { style: { ...muted, flexShrink: 0, fontSize: 12 }, children: row.activity ? jsx('time', { dateTime: new Date(row.activity).toISOString(), children: time(row.activity) }) : 'Time unknown' }),
-      jsx('span', { style: { position: 'absolute', right: 4, top: 10, width: 10, height: 18, display: 'grid', placeItems: 'center', transform: 'scale(1.5)' }, children:
+      jsx('span', { className: 'rail-status-slot', style: { position: 'absolute', right: 4, top: 10, width: 10, height: 18, display: 'grid', placeItems: 'center', transform: 'scale(1.5)' }, children:
         sdk.SessionStatusDot && row.route.primary === true && row.status !== 'Stale' && !ambiguousIds.has(row.id)
           ? jsx(sdk.SessionStatusDot, { storedSessionId: row.id })
           : jsx(StateBadge, { status: row.status, unread: row.unread }),

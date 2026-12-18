@@ -32,6 +32,7 @@ test('renders one Chats-style status dot with accessible text', () => {
     const dot = StateBadge({ status, unread });
     assert.equal(dot.props['aria-label'], label);
     assert.equal(dot.props.style.backgroundColor, color);
+    assert.equal(dot.props['data-rail-working'], label === 'Working' ? '' : undefined);
   }
 });
 
@@ -174,6 +175,10 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   ]);
   const nativeDots = view => find(expand(view), node => node.type === SessionStatusDot);
   assert.deepEqual(nativeDots(render('dock')).map(dot => dot.props.storedSessionId), ['east']);
+  const spinnerCss = find(render('dock'), node => node.type === 'style').map(node => node.props.children).join('\n');
+  for (const marker of ['data-rail-working', 'border-dashed', '--ui-text-tertiary', 'prefers-reduced-motion']) {
+    assert.ok(spinnerCss.includes(marker), marker);
+  }
   for (const view of ['dock', 'page']) {
     const rowButtons = find(expand(render(view)), node => node.type === 'li').map(row => row.props.children);
     assert.equal(rowButtons.length, 2);
