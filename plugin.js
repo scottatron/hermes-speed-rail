@@ -217,16 +217,22 @@ function moveRailFocus(direction, count = 1) {
 }
 const vimPrefixes = new WeakMap();
 const archiving = new Set();
+let lastArchived;
+let restoring = false;
+async function setArchived(row, archived) {
+  const result = await host.requestProfile(row.route, 'session.archive', {
+    session_id: row.id, profile: row.route.targetProfile || row.route.profile, archived,
+  }, 10000, { spawnPriority: 'foreground' });
+  const confirmed = result?.archived === archived ||
+    (result?.archived === undefined && result?.ok === true && result.session_id === row.id);
+  if (!confirmed) throw Error(`Gateway did not confirm the ${archived ? 'archive' : 'restore'}`);
+}
 async function archiveRow(row, button, list) {
   if (document.activeElement !== button || archiving.has(row.key)) return;
   archiving.add(row.key);
   try {
-    const result = await host.requestProfile(row.route, 'session.archive', {
-      session_id: row.id, profile: row.route.targetProfile || row.route.profile, archived: true,
-    }, 10000, { spawnPriority: 'foreground' });
-    const confirmed = result?.archived === true ||
-      (result?.archived === undefined && result?.ok === true && result.session_id === row.id);
-    if (!confirmed) throw Error('Gateway did not confirm the archive');
+    await setArchived(row, true);
+    lastArchived = { row };
     await queryClient.cancelQueries({ queryKey: KEY });
     if (document.activeElement === button) {
       const visible = Array.from(list.querySelectorAll('.rail-session-row'));
@@ -241,11 +247,28 @@ async function archiveRow(row, button, list) {
         : source),
     });
     void queryClient.invalidateQueries({ queryKey: KEY });
-    host.notify({ kind: 'success', message: 'Rail: Session archived' });
+    host.notify({ kind: 'success', message: 'Rail: Session archived. Press u in Rail to undo.' });
   } catch (error) {
     host.notify({ kind: 'error', message: `Rail: Could not archive session: ${error.message || error}` });
   } finally {
     archiving.delete(row.key);
+  }
+}
+async function undoArchive() {
+  const entry = lastArchived;
+  if (!entry || restoring || archiving.has(entry.row.key)) return;
+  restoring = true;
+  archiving.add(entry.row.key);
+  try {
+    await setArchived(entry.row, false);
+    if (lastArchived === entry) lastArchived = undefined;
+    await queryClient.invalidateQueries({ queryKey: KEY });
+    host.notify({ kind: 'success', message: 'Rail: Session restored' });
+  } catch (error) {
+    host.notify({ kind: 'error', message: `Rail: Could not restore session: ${error.message || error}` });
+  } finally {
+    archiving.delete(entry.row.key);
+    restoring = false;
   }
 }
 function onRailKeyDown(event) {
@@ -254,9 +277,10 @@ function onRailKeyDown(event) {
   vimPrefixes.delete(list);
   if (event.defaultPrevented || event.nativeEvent?.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   const digit = /^[0-9]$/.test(key) && (key !== '0' || prefix?.count);
-  if (!digit && !['g', 'j', 'k', 'ArrowUp', 'ArrowDown'].includes(key)) return;
+  if (!digit && !['g', 'j', 'k', 'u', 'ArrowUp', 'ArrowDown'].includes(key)) return;
   event.preventDefault();
   event.stopPropagation();
+  if (key === 'u') return event.repeat ? undefined : undoArchive();
   if (digit) {
     vimPrefixes.set(list, { count: Math.min(Number.MAX_SAFE_INTEGER, (prefix?.count || 0) * 10 + Number(key)) });
   } else if (key === 'g') {

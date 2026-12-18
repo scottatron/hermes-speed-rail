@@ -372,6 +372,28 @@ test('e archives only the focused routed session and advances after confirmation
   assert.equal(data.rows.length, 1);
   assert.equal(data.rows[0].route, west);
   assert.equal(refreshed, true);
+  // Undo still works when focus is on the list itself rather than a row.
+  list.focus();
+  const undo = options => ul.props.onKeyDown({ key: 'u', currentTarget: list, preventDefault() {}, stopPropagation() {}, ...options });
+  undo({ repeat: true });
+  assert.equal(requests.length, 2);
+  const failedUndo = undo();
+  assert.equal(requests.length, 3);
+  assert.equal(requests[2][0], east);
+  assert.equal(requests[2][1], 'session.archive');
+  assert.deepEqual({ ...requests[2][2] }, { session_id: 'same', profile: 'backend', archived: false });
+  finish({ archived: true });
+  await failedUndo;
+  assert.equal(notices.at(-1).kind, 'error');
+  refreshed = false;
+  const restored = undo();
+  undo();
+  assert.equal(requests.length, 4);
+  finish({ archived: false, session_key: 'same' });
+  await restored;
+  assert.equal(refreshed, true);
+  undo();
+  assert.equal(requests.length, 4);
 });
 
 test('profile icon buttons filter both Rail views and preserve the selection on reload', async () => {

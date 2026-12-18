@@ -8,7 +8,7 @@ Click a profile icon above the feed to show or hide its sessions. A checkmark me
 
 Tab into the session list or run **Focus Rail** from the command palette to jump to the selected session, or the first row if no selection is visible. While the list is focused, press **j** / **k** (or **↓** / **↑**) to move between visible rows, **gg** to jump to the first row, or type a count before **j** or **k** (e.g. **3j** moves down three rows). Press **Enter** to open the focused session. In Desktop’s **Settings → Keyboard Shortcuts**, you can bind **Focus Rail**, **Rail: Move Up**, and **Rail: Move Down**. The up and down actions only move focus within Rail.
 
-Press **e** on a focused session row to archive it without deleting its messages. After the gateway confirms the archive, Rail moves focus to the next visible row, or to the previous row if you were at the end. Holding **e** does not archive multiple sessions.
+Press **e** on a focused session row to archive it without deleting its messages. After the gateway confirms the archive, Rail moves focus to the next visible row, or to the previous row if you were at the end. Holding **e** does not archive multiple sessions. Press **u** while Rail's session list has focus to restore the last session archived from Rail, even if the list is now empty. Rail remembers one undo per plugin load.
 
 ## Development
 
