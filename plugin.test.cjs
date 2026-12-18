@@ -315,7 +315,7 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   const render = mount();
   assert.equal(rows(render('dock')), 2);
   assert.equal(find(render('dock'), node => node.props.children === 'Starting new turn').length, 0);
-  assert.equal(find(render('dock'), node => node.props.children === 'Checking release notes').length, 1);
+  assert.equal(find(render('dock'), node => node.props.children === 'Checking release notes').length, 0);
   const coldRows = view => find(render(view), node => node.props['data-rail-cache-cold'] === '').length;
   assert.equal(coldRows('dock'), 0);
   sources[0].cacheDeadlines = new Map([['east', 0]]);

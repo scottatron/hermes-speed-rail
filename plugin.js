@@ -29,7 +29,7 @@ export function timeline(sources) {
       const status = stale ? 'Stale' : state === 'waiting' ? 'Needs input' : state === 'working' || state === 'starting' ? 'Working' : background?.has(s.id) ? BACKGROUND : !live ? 'Live status unavailable' : '';
       const unread = !stale && s.unread === true;
       const folder = s.git_repo_root || s.cwd || '';
-      const row = { key, id: s.id, route, activity, status, unread, folder, title: s.title || s.preview || 'Untitled session', description: s.last_activity_description || '', project: s.project_name || folder.split(/[\\/]/).filter(Boolean).at(-1) || 'No project' };
+      const row = { key, id: s.id, route, activity, status, unread, folder, title: s.title || s.preview || 'Untitled session', project: s.project_name || folder.split(/[\\/]/).filter(Boolean).at(-1) || 'No project' };
       row.cacheWarmUntil = cacheDeadlines?.get(s.id);
       if (!rows.has(key) || rows.get(key).activity < activity) rows.set(key, row);
     }
@@ -282,7 +282,7 @@ function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusCo
         jsx('strong', { className: 'rail-row-text rail-session-title', children: row.title }),
       ] }),
       jsx('span', { className: 'rail-row-text', style: { ...muted, gridRow: 2, gridColumn: 1, alignSelf: 'baseline', minWidth: 0, overflowWrap: 'anywhere' }, title: row.folder, children: `${gateway(row.route, gatewayLabels)} · ${row.route.profile} · ${row.project}` }),
-      row.description && !/^starting new turn[.!…]?$/i.test(row.description.trim()) && jsx('span', { className: 'rail-row-text', style: { ...muted, gridRow: 3, gridColumn: '1 / -1', overflowWrap: 'anywhere' }, children: row.description }),
+
       jsxs('span', { style: { ...muted, gridRow: 2, gridColumn: 2, alignSelf: 'baseline', fontSize: 12, textAlign: 'right' }, children: [
         jsx('span', { className: 'rail-row-age', children: row.activity ? jsx('time', { dateTime: new Date(row.activity).toISOString(), children: time(row.activity) }) : 'Time unknown' }),
         jsx('span', { className: 'rail-run-label rail-run-working', children: 'Working' }),
