@@ -543,6 +543,7 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
       }
       assert.equal(button.props.children.at(-1).props.style.position, 'absolute');
       assert.equal(button.props.style.padding, '12px 14px 12px 10px');
+      assert.equal(button.props.style.borderBottom, '1px solid color-mix(in srgb, var(--ui-stroke-secondary) 45%, transparent)');
       assert.equal(button.props.children.at(-1).props.style.right, 18);
       assert.equal(button.props.children.at(-1).props.style.top, 12);
       assert.equal(button.props.children.at(-1).props.style.transform, 'scale(1.5)');

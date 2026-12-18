@@ -241,7 +241,7 @@ function StateBadge({ status, unread }) {
   });
   return sdk.Tip ? jsx(sdk.Tip, { label, children: dot }) : dot;
 }
-const rowStyle = { display: 'grid', position: 'relative', width: '100%', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: '3px 8px', textAlign: 'left', padding: '12px 14px 12px 10px', borderBottom: '1px solid var(--ui-stroke-secondary)', cursor: 'pointer' };
+const rowStyle = { display: 'grid', position: 'relative', width: '100%', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: '3px 8px', textAlign: 'left', padding: '12px 14px 12px 10px', borderBottom: '1px solid color-mix(in srgb, var(--ui-stroke-secondary) 45%, transparent)', cursor: 'pointer' };
 const time = ms => new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' });
 function open(row, afterOpen) {
   Promise.resolve().then(() => host.openSession(row.id, { profile: row.route.targetProfile || row.route.profile, route: row.route }))
