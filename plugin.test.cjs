@@ -358,7 +358,7 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   const spinnerCss = find(render('dock'), node => node.type === 'style').map(node => node.props.children).join('\n');
   assert.match(spinnerCss, /\.rail-feed[^}]*font-family: var\(--portal-font-body/);
   assert.match(spinnerCss, /\.rail-session-title[^}]*font-size: var\(--portal-type-ui-size, 0\.875rem\)/);
-  assert.match(spinnerCss, /\.rail-session-title[^}]*transform: translate\(-1px, -1px\)/);
+  assert.match(spinnerCss, /\.rail-session-title[^}]*transform: translate\(1px, -1px\)/);
   assert.match(spinnerCss, /\.rail-session-row[^}]*border-radius: calc\(var\(--portal-sidebar-row-radius[^;]* \+ 5px\)/);
   assert.match(spinnerCss, /\.rail-session-row:is\(:focus-visible, \[aria-current="true"\]\)::before[^}]*--portal-sidebar-row-selected\b[^}]*--portal-sidebar-row-selected-shadow/s);
   assert.match(spinnerCss, /\.rail-session-row:focus-visible::before[^}]*box-shadow: inset 0 0 0 2px[^}]*--rail-selection-shadow/);

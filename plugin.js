@@ -132,7 +132,7 @@ const STATUS_MOTION_CSS = `
 @keyframes rail-status-orbit { to { rotate: 1turn; } }
 .rail-feed { font-family: var(--portal-font-body, inherit); }
 .rail-feed button { font-family: inherit; }
-.rail-session-title { font-size: var(--portal-type-ui-size, 0.875rem); transform: translate(-1px, -1px); }
+.rail-session-title { font-size: var(--portal-type-ui-size, 0.875rem); transform: translate(1px, -1px); }
 .rail-session-row, .rail-session-list { border-radius: calc(var(--portal-sidebar-row-radius, var(--portal-radius-control, 6px)) + 5px); }
 .rail-session-row { isolation: isolate; }
 .rail-session-row:is(:focus-visible, [aria-current="true"])::before {
