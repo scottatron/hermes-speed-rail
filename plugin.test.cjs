@@ -120,14 +120,16 @@ test('registers the Rail route, sidebar link, and working palette action', () =>
   assert.deepEqual(navigations, ['/rail']);
 });
 
-test('profile checkboxes filter both Rail views and preserve the selection on reload', () => {
+test('profile icon buttons filter both Rail views and preserve the selection on reload', () => {
   const sources = ['east', 'west'].map(id => ({ route: route(id), stored: [session(id, 1)], stale: id === 'west' }));
   const element = (type, props) => ({ type, props });
   const storage = new Map();
+  const AgentOrb = Symbol('AgentOrb');
   const mount = () => {
     const registrations = [];
     const { plugin, timeline } = loadPlugin({}, {
       jsx: element, jsxs: element,
+      sdk: { AgentOrb },
       atom: value => ({ get: () => value, set: next => { value = next; } }),
       useValue: atom => atom.get(),
       useQuery: () => ({ data: { sources, rows: timeline(sources) } }),
@@ -140,17 +142,25 @@ test('profile checkboxes filter both Rail views and preserve the selection on re
   };
   const find = (node, match) => Array.isArray(node) ? node.flatMap(child => find(child, match))
     : node?.props ? [...(match(node) ? [node] : []), ...find(node.props.children, match)] : [];
-  const checkboxes = view => find(view, node => node.props.type === 'checkbox');
+  const toggles = view => find(view, node => node.type === 'button' && 'aria-pressed' in node.props);
   const rows = view => find(view, node => node.type === 'li').length;
   const render = mount();
   assert.equal(rows(render('dock')), 2);
-  const options = checkboxes(render('dock'));
+  const options = toggles(render('dock'));
   assert.equal(options.length, 2);
-  options[1].props.onChange({ target: { checked: false } });
+  assert.equal(options[1].props['aria-label'], 'default · west');
+  const expand = node => Array.isArray(node) ? node.map(expand) : typeof node?.type === 'function'
+    ? expand(node.type(node.props)) : node?.props ? { ...node, props: { ...node.props, children: expand(node.props.children) } } : node;
+  const orbs = find(expand(render('dock')), node => node.type === AgentOrb);
+  assert.deepEqual(orbs.map(({ props }) => [props.connectionId, props.profile, props.size]), [
+    ['east', 'default', 24], ['west', 'default', 24], ['east', 'default', 18], ['west', 'default', 18],
+  ]);
+  options[1].props.onClick();
+  assert.equal(toggles(render('page'))[1].props['aria-pressed'], false);
   assert.equal(rows(render('page')), 1);
   assert.equal(find(render('page'), node => node.props.children === 'Unavailable: default · west').length, 0);
   assert.equal(rows(mount()('dock')), 1);
-  checkboxes(render('dock'))[0].props.onChange({ target: { checked: false } });
+  toggles(render('dock'))[0].props.onClick();
   assert.equal(rows(render('page')), 0);
   find(render('page'), node => node.props.children === 'Include all')[0].props.onClick();
   assert.equal(rows(render('dock')), 2);

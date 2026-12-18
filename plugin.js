@@ -1,5 +1,6 @@
 import { jsx, jsxs } from 'react/jsx-runtime';
 import { host, atom, useValue, useQuery, queryClient, ROUTES_AREA, SIDEBAR_NAV_AREA, PALETTE_AREA } from '@hermes/plugin-sdk';
+import * as sdk from '@hermes/plugin-sdk';
 
 // Routing pattern informed by the MIT-licensed Hermes Session Inbox.
 const PATH = '/rail';
@@ -54,6 +55,17 @@ export async function load(previous = []) {
   return { sources, rows: timeline(sources) };
 }
 const muted = { color: 'var(--ui-text-secondary)' };
+function ProfileIcon({ route, size }) {
+  const { AgentOrb, profileColor, profileColorSoft } = sdk;
+  const color = profileColor?.(route.profile) || 'var(--ui-accent)';
+  return jsx('span', {
+    'aria-hidden': true,
+    style: { display: 'inline-grid', placeItems: 'center', width: size, height: size, flex: 'none', borderRadius: '50%', color, background: AgentOrb ? undefined : profileColorSoft?.(color, 22) || 'var(--ui-stroke-secondary)', fontSize: size <= 18 ? 10 : 12, fontWeight: 700 },
+    children: AgentOrb
+      ? jsx(AgentOrb, { profile: route.profile, connectionId: route.connectionId, size })
+      : Array.from(route.profile)[0]?.toUpperCase() || '?',
+  });
+}
 const STATE_BADGES = {
   'Working': { icon: '▶', color: 'var(--ui-success, var(--ui-accent))' },
   'Needs input': { icon: '!', color: 'var(--ui-warning, var(--ui-accent))' },
@@ -88,30 +100,34 @@ function Rail({ compact = false, excluded, saveExcluded }) {
       jsxs('div', { children: [!compact && jsx('h1', { style: { fontSize: 20, fontWeight: 600 }, children: 'Rail' }), jsx('p', { style: muted, children: compact ? 'Newest first' : 'Session activity · newest first' })] }),
       jsx('button', { type: 'button', disabled: q.isFetching, onClick: () => q.refetch(), children: q.isFetching ? 'Refreshing…' : 'Refresh' }),
     ] }),
-    (profiles.length > 0 || hidden.length > 0) && jsxs('details', { style: { marginBottom: 12 }, children: [
-      jsx('summary', { style: { cursor: 'pointer' }, children: `Profiles (${selected.length}/${profiles.length})` }),
-      jsxs('div', { style: { display: 'grid', gap: 4, paddingBlock: 6 }, children: [
-        hidden.length > 0 && jsx('button', { type: 'button', style: { justifySelf: 'start' }, onClick: () => saveExcluded([]), children: 'Include all' }),
-        ...profiles.map(source => {
-          const { route } = source;
-          const key = routeKey(route);
-          return jsxs('label', { style: { display: 'flex', alignItems: 'baseline', gap: 6, overflowWrap: 'anywhere' }, children: [
-            jsx('input', { type: 'checkbox', checked: included(source), onChange: event => {
-              const next = excluded.get().filter(id => id !== key);
-              if (!event.target.checked) next.push(key);
-              saveExcluded(next);
-            } }),
-            jsx('span', { children: `${route.profile} · ${gateway(route)}` }),
-          ] }, key);
-        }),
-      ] }),
+    (profiles.length > 0 || hidden.length > 0) && jsxs('div', { role: 'group', 'aria-label': 'Filter by profile', style: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 12 }, children: [
+      jsx('span', { style: { ...muted, fontSize: 12 }, children: `Profiles ${selected.length}/${profiles.length}` }),
+      ...profiles.map(source => {
+        const { route } = source;
+        const key = routeKey(route);
+        const pressed = included(source);
+        const label = `${route.profile} · ${gateway(route)}`;
+        return jsxs('button', {
+          type: 'button', title: label, 'aria-label': label, 'aria-pressed': pressed,
+          style: { display: 'inline-grid', placeItems: 'center', position: 'relative', width: 34, height: 34, borderRadius: 8, border: `1px solid var(${pressed ? '--ui-accent' : '--ui-stroke-secondary'})`, cursor: 'pointer' },
+          onClick: () => {
+            const current = excluded.get();
+            saveExcluded(current.includes(key) ? current.filter(id => id !== key) : [...current, key]);
+          },
+          children: [
+            jsx('span', { style: { display: 'inline-flex', opacity: pressed ? 1 : 0.45, filter: pressed ? undefined : 'grayscale(1)' }, children: jsx(ProfileIcon, { route, size: 24 }) }),
+            pressed && jsx('span', { 'aria-hidden': true, style: { position: 'absolute', right: -2, bottom: -2, borderRadius: '50%', width: 13, height: 13, fontSize: 9, lineHeight: '13px', textAlign: 'center', background: 'var(--ui-bg, Canvas)', color: 'var(--ui-accent)', boxShadow: '0 0 0 1px var(--ui-accent)' }, children: '✓' }),
+          ],
+        }, key);
+      }),
+      hidden.length > 0 && jsx('button', { type: 'button', onClick: () => saveExcluded([]), children: 'Include all' }),
     ] }),
     q.isError && jsx('p', { role: 'status', style: muted, children: q.data ? 'Refresh failed; showing the previous snapshot.' : 'Could not load gateway connections.' }),
     down.length > 0 && jsx('p', { role: 'status', style: muted, children: `Unavailable: ${down.join(', ')}` }),
     !rows.length && !q.isPending && !q.isError && jsx('p', { style: muted, children: profiles.length && !selected.length ? 'Select a profile to see its sessions.' : 'No recent sessions available.' }),
     jsx('ul', { 'aria-label': 'Recent sessions', style: { listStyle: 'none', padding: 0, margin: 0 }, children: rows.map(row => jsx('li', { children: jsxs('button', { type: 'button', style: compact ? { ...rowStyle, flexDirection: 'column', gap: 4 } : rowStyle, onClick: () => open(row), children: [
       jsxs('span', { style: { display: 'grid', gap: 3, minWidth: 0, overflowWrap: 'anywhere' }, children: [
-        jsx('strong', { children: row.title }),
+        jsxs('span', { style: { display: 'flex', alignItems: 'flex-start', gap: 6 }, children: [jsx(ProfileIcon, { route: row.route, size: 18 }), jsx('strong', { children: row.title })] }),
         jsx('span', { style: muted, title: row.folder, children: `${row.project} · ${row.route.profile} · ${gateway(row.route)}` }),
         row.description && jsx('span', { style: muted, children: row.description }),
       ] }),
