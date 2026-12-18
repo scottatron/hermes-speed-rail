@@ -132,6 +132,7 @@ const STATUS_MOTION_CSS = `
 @keyframes rail-status-orbit { to { rotate: 1turn; } }
 .rail-feed { font-family: var(--portal-font-body, inherit); }
 .rail-feed button { font-family: inherit; }
+.rail-session-title { font-size: var(--portal-type-ui-size, 0.875rem); }
 .rail-session-row, .rail-session-list { border-radius: calc(var(--portal-sidebar-row-radius, var(--portal-radius-control, 6px)) + 5px); }
 .rail-session-row { isolation: isolate; }
 .rail-session-row:is(:focus-visible, [aria-current="true"])::before {
@@ -280,7 +281,7 @@ function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusCo
       jsxs('span', { style: { display: 'grid', gap: 3, minWidth: 0, overflowWrap: 'anywhere' }, children: [
         jsxs('span', { style: { display: 'flex', alignItems: 'flex-start', gap: 6 }, children: [
           jsx(ProfileIcon, { route: row.route, size: 18, tooltip: profileLabel(row.route, gatewayLabels) }),
-          jsx('strong', { className: 'rail-row-text', children: row.title }),
+          jsx('strong', { className: 'rail-row-text rail-session-title', children: row.title }),
         ] }),
         jsx('span', { className: 'rail-row-text', style: muted, title: row.folder, children: `${gateway(row.route, gatewayLabels)} · ${row.route.profile} · ${row.project}` }),
         row.description && jsx('span', { className: 'rail-row-text', style: muted, children: row.description }),
