@@ -109,6 +109,23 @@ test('keeps the same session ID distinct across gateways', () => {
   assert.notEqual(rows[0].key, rows[1].key);
 });
 
+test('reads prompt cache deadlines from the owning gateway without treating missing data as cold', async () => {
+  const r = route('talaria', 'julio');
+  const { load } = loadPlugin({
+    profileRoutes: async () => [r],
+    listPersistedSessions: async () => ({ sessions: [{ id: 'cold' }, { id: 'warm' }, { id: 'unknown' }] }),
+    requestProfile: async (owner, method, params) => {
+      assert.equal(owner, r);
+      if (method === 'session.active_list') return { sessions: [{ id: 'runtime-warm', session_key: 'warm', status: 'working' }] };
+      assert.equal(method, 'session.stats');
+      assert.equal(params.profile, 'julio');
+      return { prompt_cache_warm_until: { cold: 0, 'runtime-warm': 2000000000 }[params.session_id] };
+    },
+  });
+  const { rows } = await load();
+  assert.deepEqual(Array.from(rows, row => [row.id, row.cacheWarmUntil]), [['cold', 0], ['unknown', undefined], ['warm', 2000000000]]);
+});
+
 test('keeps healthy history and persisted-only rows during a partial outage', async () => {
   const healthy = route('healthy');
   const offline = route('offline');
@@ -184,6 +201,12 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   const rows = view => find(view, node => node.type === 'li').length;
   const render = mount();
   assert.equal(rows(render('dock')), 2);
+  const coldRows = view => find(render(view), node => node.props['data-rail-cache-cold'] === '').length;
+  assert.equal(coldRows('dock'), 0);
+  sources[0].cacheDeadlines = new Map([['east', 0]]);
+  assert.equal(coldRows('dock'), 1);
+  assert.equal(coldRows('page'), 1);
+  delete sources[0].cacheDeadlines;
   const current = view => find(render(view), node => node.props['aria-current'] === 'true');
   assert.equal(current('dock').length, 1);
   focus.owner = { connectionId: 'west', profile: 'default' };

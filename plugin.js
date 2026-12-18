@@ -6,6 +6,7 @@ import * as sdk from '@hermes/plugin-sdk';
 const PATH = '/rail';
 const KEY = ['rail', 'timeline'];
 const LIMIT = 75;
+const CACHE_PROBE_LIMIT = 8;
 const BACKGROUND = 'Background task running';
 const stamp = v => {
   if (!v) return 0;
@@ -13,19 +14,21 @@ const stamp = v => {
   return Number.isFinite(n) ? (n < 1e12 ? n * 1000 : n) : Date.parse(v) || 0;
 };
 const gateway = r => r.mode === 'local' ? 'Local' : r.connectionId || 'Local';
+const activityFor = s => Math.max(stamp(s.last_active), stamp(s.last_activity_at), stamp(s.started_at));
 export function timeline(sources) {
   const rows = new Map();
-  for (const { route, stored, live, stale, background } of sources) {
+  for (const { route, stored, live, stale, background, cacheDeadlines } of sources) {
     const active = new Map((live || []).map(s => [s.session_key || s.id, s.status]));
     for (const s of stored || []) {
       if (!s.id || s.archived || s.hidden || s.is_internal_child) continue;
       const key = JSON.stringify([route.connectionId || 'local', route.profile, s.id]);
-      const activity = Math.max(stamp(s.last_active), stamp(s.last_activity_at), stamp(s.started_at));
+      const activity = activityFor(s);
       const state = active.get(s.id);
       const status = stale ? 'Stale' : state === 'waiting' ? 'Needs input' : state === 'working' || state === 'starting' ? 'Working' : background?.has(s.id) ? BACKGROUND : !live ? 'Live status unavailable' : '';
       const unread = !stale && s.unread === true;
       const folder = s.git_repo_root || s.cwd || '';
       const row = { key, id: s.id, route, activity, status, unread, folder, title: s.title || s.preview || 'Untitled session', description: s.last_activity_description || '', project: s.project_name || folder.split(/[\\/]/).filter(Boolean).at(-1) || 'No project' };
+      row.cacheWarmUntil = cacheDeadlines?.get(s.id);
       if (!rows.has(key) || rows.get(key).activity < activity) rows.set(key, row);
     }
   }
@@ -37,6 +40,27 @@ function deadline(promise, ms) {
   let timer;
   const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(Error('Gateway timed out')), ms); });
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+async function loadCacheDeadlines(route, profile, stored, live) {
+  const result = new Map();
+  const runtimeIds = new Map((live || []).map(s => [s.session_key || s.id, s.id]));
+  const recent = (stored || []).filter(s => s.id && !s.archived && !s.hidden && !s.is_internal_child)
+    .sort((a, b) => activityFor(b) - activityFor(a)).slice(0, CACHE_PROBE_LIMIT);
+  const until = Date.now() + 2000;
+  for (let i = 0; i < recent.length && Date.now() < until; i += 4) {
+    await Promise.allSettled(recent.slice(i, i + 4).map(async s => {
+      const runtimeId = runtimeIds.get(s.id);
+      const request = (method, params) => {
+        const ms = Math.max(1, until - Date.now());
+        return deadline(Promise.resolve().then(() => host.requestProfile(route, method, params, ms)), ms);
+      };
+      const stats = await request('session.stats', { session_id: runtimeId || s.id, profile }).catch(() =>
+        runtimeId && Date.now() < until ? request('session.usage', { session_id: runtimeId }) : undefined);
+      const warmUntil = stats?.prompt_cache_warm_until ?? stats?.cache_warm_until;
+      if (Number.isFinite(warmUntil) && warmUntil >= 0) result.set(s.id, warmUntil);
+    }));
+  }
+  return result;
 }
 export async function load(previous = []) {
   const routes = await host.profileRoutes();
@@ -50,6 +74,7 @@ export async function load(previous = []) {
         deadline(Promise.resolve().then(() => host.listPersistedSessions(route, { profile, limit: LIMIT })).then(sessions), 8000),
         deadline(Promise.resolve().then(() => host.requestProfile(route, 'session.active_list', { profile }, 8000)).then(sessions), 9000),
       ]);
+      const cache = loadCacheDeadlines(route, profile, stored.value, live.value);
       const background = new Set();
       const visible = new Set(stored.value?.filter(s => !s.archived && !s.hidden && !s.is_internal_child).map(s => s.id));
       const candidates = (live.value || []).filter(s => s.status === 'idle' && s.id && visible.has(s.session_key || s.id));
@@ -63,7 +88,7 @@ export async function load(previous = []) {
           if (Array.isArray(result?.processes) && result.processes.some(p => p?.status === 'running')) background.add(s.session_key || s.id);
         }));
       }
-      return { route, stored: stored.value ?? history.get(routeKey(route)), live: live.value, background, stale: stored.status === 'rejected' };
+      return { route, stored: stored.value ?? history.get(routeKey(route)), live: live.value, background, cacheDeadlines: await cache, stale: stored.status === 'rejected' };
     })));
   }
   return { sources, rows: timeline(sources) };
@@ -110,8 +135,8 @@ const STATUS_MOTION_CSS = `
 .rail-session-row:has(.rail-status-slot ${subagentMark}) :is(.rail-run-orbit, .rail-run-subagents) { display: inline-block; }
 .rail-session-row:has(.rail-status-slot :is(${workingMark}, ${jobMark}, ${subagentMark})) .rail-row-age { display: none; }
 .rail-status-slot:has(:is(${workingMark}, ${jobMark}, ${subagentMark})) > .rail-status-original { opacity: 0; }
-.rail-session-row:has(.rail-status-slot ${readMark}) :is(.rail-row-copy, .rail-row-age) { opacity: 0.68; }
-.rail-session-row:has(.rail-status-slot ${readMark}) .rail-profile-icon { filter: grayscale(1); }
+.rail-session-row:has(.rail-status-slot ${readMark}) :is(.rail-row-text, .rail-row-age) { opacity: 0.68; }
+.rail-session-row[data-rail-cache-cold] .rail-profile-icon { filter: grayscale(1); }
 @media (prefers-reduced-motion: reduce) {
   :is(.rail-run-spinner, .rail-run-orbit) { animation: none; }
 }
@@ -197,14 +222,15 @@ function Rail({ compact = false, excluded, saveExcluded, focus }) {
     jsx('ul', { 'aria-label': 'Recent sessions', style: { listStyle: 'none', padding: 0, margin: 0 }, children: rows.map(row => {
       const current = row.id === focusedId && focusedOwner?.connectionId === (row.route.connectionId || 'local') && focusedOwner.profile === row.route.profile;
       const style = { ...rowStyle, ...(compact ? { flexDirection: 'column', gap: 4 } : {}), ...(current ? { backgroundColor: 'var(--ui-row-active-background)' } : {}) };
-      return jsx('li', { children: jsxs('button', { type: 'button', className: 'rail-session-row', 'aria-current': current ? 'true' : undefined, style, onClick: () => open(row), children: [
-      jsxs('span', { className: 'rail-row-copy', style: { display: 'grid', gap: 3, minWidth: 0, overflowWrap: 'anywhere' }, children: [
+      const cacheCold = Number.isFinite(row.cacheWarmUntil) && row.cacheWarmUntil * 1000 <= Date.now();
+      return jsx('li', { children: jsxs('button', { type: 'button', className: 'rail-session-row', 'data-rail-cache-cold': cacheCold ? '' : undefined, 'aria-current': current ? 'true' : undefined, style, onClick: () => open(row), children: [
+      jsxs('span', { style: { display: 'grid', gap: 3, minWidth: 0, overflowWrap: 'anywhere' }, children: [
         jsxs('span', { style: { display: 'flex', alignItems: 'flex-start', gap: 6 }, children: [
           jsx(ProfileIcon, { route: row.route, size: 18, tooltip: true }),
-          jsx('strong', { children: row.title }),
+          jsx('strong', { className: 'rail-row-text', children: row.title }),
         ] }),
-        jsx('span', { style: muted, title: row.folder, children: `${row.project} · ${row.route.profile} · ${gateway(row.route)}` }),
-        row.description && jsx('span', { style: muted, children: row.description }),
+        jsx('span', { className: 'rail-row-text', style: muted, title: row.folder, children: `${row.project} · ${row.route.profile} · ${gateway(row.route)}` }),
+        row.description && jsx('span', { className: 'rail-row-text', style: muted, children: row.description }),
       ] }),
       jsxs('span', { style: { ...muted, flexShrink: 0, fontSize: 12 }, children: [
         jsx('span', { className: 'rail-row-age', children: row.activity ? jsx('time', { dateTime: new Date(row.activity).toISOString(), children: time(row.activity) }) : 'Time unknown' }),
