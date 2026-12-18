@@ -514,7 +514,7 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   const spinnerCss = find(render('dock'), node => node.type === 'style').map(node => node.props.children).join('\n');
   assert.match(spinnerCss, /\.rail-feed[^}]*font-family: var\(--portal-font-body/);
   assert.match(spinnerCss, /\.rail-session-title[^}]*font-size: var\(--portal-type-ui-size, 0\.875rem\)/);
-  assert.match(spinnerCss, /\.rail-session-title[^}]*transform: translate\(1px, -1px\)/);
+  assert.match(spinnerCss, /\.rail-session-title[^}]*transform: translateX\(1px\)/);
   assert.match(spinnerCss, /\.rail-session-row[^}]*border-radius: calc\(var\(--portal-sidebar-row-radius[^;]* \+ 5px\)/);
   assert.match(spinnerCss, /\.rail-session-row:focus-visible[^}]*--portal-sidebar-agent-fill-open/);
   assert.match(spinnerCss, /\.rail-session-row\[aria-current="true"\]:not\(:focus-visible\)[^}]*--portal-sidebar-agent-fill,/);
@@ -528,6 +528,7 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
     assert.equal(rowButtons.length, 2);
     for (const button of rowButtons) {
       const statusText = button.props.children.at(-2);
+      assert.equal(button.props.children[0].props.style.alignItems, 'center');
       assert.equal(statusText.props.style.textAlign, 'right');
       assert.equal(statusText.props.style.gridRow, 2);
       assert.equal(statusText.props.style.gridColumn, 2);

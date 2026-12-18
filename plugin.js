@@ -157,7 +157,7 @@ const STATUS_MOTION_CSS = `
 @keyframes rail-status-orbit { to { rotate: 1turn; } }
 .rail-feed { font-family: var(--portal-font-body, inherit); }
 .rail-feed button { font-family: inherit; }
-.rail-session-title { font-size: var(--portal-type-ui-size, 0.875rem); transform: translate(${TITLE_NUDGE}px, -1px); }
+.rail-session-title { font-size: var(--portal-type-ui-size, 0.875rem); transform: translateX(${TITLE_NUDGE}px); }
 .rail-session-row, .rail-session-list { border-radius: calc(var(--portal-sidebar-row-radius, var(--portal-radius-control, 6px)) + 5px); }
 .rail-session-row { isolation: isolate; }
 .rail-session-row:focus-visible {
@@ -400,7 +400,7 @@ function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusCo
         if (event.key === 'Enter') open(row, focusComposer);
         else if (list) return archiveRow(row, event.currentTarget, list);
       }, children: [
-      jsxs('span', { style: { gridColumn: '1 / -1', display: 'flex', alignItems: 'flex-start', gap: TITLE_GAP, paddingRight: 22, minWidth: 0, overflowWrap: 'anywhere' }, children: [
+      jsxs('span', { style: { gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: TITLE_GAP, paddingRight: 22, minWidth: 0, overflowWrap: 'anywhere' }, children: [
         jsx(ProfileIcon, { route: row.route, size: PROFILE_ICON_SIZE, tooltip: profileLabel(row.route, gatewayLabels) }),
         jsx('strong', { className: 'rail-row-text rail-session-title', children: row.title }),
       ] }),
