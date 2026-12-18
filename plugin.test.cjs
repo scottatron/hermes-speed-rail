@@ -174,6 +174,14 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   ]);
   const nativeDots = view => find(expand(view), node => node.type === SessionStatusDot);
   assert.deepEqual(nativeDots(render('dock')).map(dot => dot.props.storedSessionId), ['east']);
+  for (const view of ['dock', 'page']) {
+    const rowButtons = find(expand(render(view)), node => node.type === 'li').map(row => row.props.children);
+    assert.equal(rowButtons.length, 2);
+    for (const button of rowButtons) {
+      assert.equal(button.props.children.at(-1).props.style.position, 'absolute');
+      assert.equal(button.props.children.at(-1).props.style.right, 4);
+    }
+  }
   sources[1].stored.push(session('east', 1));
   assert.equal(nativeDots(render('dock')).length, 0);
   sources[1].stored.pop();

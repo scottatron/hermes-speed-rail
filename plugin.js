@@ -87,7 +87,7 @@ function StateBadge({ status, unread }) {
   });
   return sdk.Tip ? jsx(sdk.Tip, { label, children: dot }) : dot;
 }
-const rowStyle = { display: 'flex', width: '100%', gap: 18, justifyContent: 'space-between', textAlign: 'left', padding: '10px 4px', borderBottom: '1px solid var(--ui-stroke-secondary)', cursor: 'pointer' };
+const rowStyle = { display: 'flex', position: 'relative', width: '100%', gap: 18, justifyContent: 'space-between', textAlign: 'left', padding: '10px 22px 10px 4px', borderBottom: '1px solid var(--ui-stroke-secondary)', cursor: 'pointer' };
 const time = ms => new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' });
 function open(row) {
   Promise.resolve().then(() => host.openSession(row.id, { profile: row.route.targetProfile || row.route.profile, route: row.route }))
@@ -137,18 +137,18 @@ function Rail({ compact = false, excluded, saveExcluded }) {
     jsx('ul', { 'aria-label': 'Recent sessions', style: { listStyle: 'none', padding: 0, margin: 0 }, children: rows.map(row => jsx('li', { children: jsxs('button', { type: 'button', style: compact ? { ...rowStyle, flexDirection: 'column', gap: 4 } : rowStyle, onClick: () => open(row), children: [
       jsxs('span', { style: { display: 'grid', gap: 3, minWidth: 0, overflowWrap: 'anywhere' }, children: [
         jsxs('span', { style: { display: 'flex', alignItems: 'flex-start', gap: 6 }, children: [
-          jsxs('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 4, flex: 'none' }, children: [
-            sdk.SessionStatusDot && row.route.primary === true && row.status !== 'Stale' && !ambiguousIds.has(row.id)
-              ? jsx(sdk.SessionStatusDot, { storedSessionId: row.id })
-              : jsx(StateBadge, { status: row.status, unread: row.unread }),
-            jsx(ProfileIcon, { route: row.route, size: 18, tooltip: true }),
-          ] }),
+          jsx(ProfileIcon, { route: row.route, size: 18, tooltip: true }),
           jsx('strong', { children: row.title }),
         ] }),
         jsx('span', { style: muted, title: row.folder, children: `${row.project} · ${row.route.profile} · ${gateway(row.route)}` }),
         row.description && jsx('span', { style: muted, children: row.description }),
       ] }),
       jsx('span', { style: { ...muted, flexShrink: 0, fontSize: 12 }, children: row.activity ? jsx('time', { dateTime: new Date(row.activity).toISOString(), children: time(row.activity) }) : 'Time unknown' }),
+      jsx('span', { style: { position: 'absolute', right: 4, top: 10, width: 10, height: 18, display: 'grid', placeItems: 'center' }, children:
+        sdk.SessionStatusDot && row.route.primary === true && row.status !== 'Stale' && !ambiguousIds.has(row.id)
+          ? jsx(sdk.SessionStatusDot, { storedSessionId: row.id })
+          : jsx(StateBadge, { status: row.status, unread: row.unread }),
+      }),
     ] }) }, row.key)) }),
   ] }) });
 }
