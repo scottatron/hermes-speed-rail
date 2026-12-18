@@ -80,6 +80,7 @@ test('checks background work by runtime ID and keeps completed processes from lo
   const { load } = loadPlugin({
     profileRoutes: async () => [r],
     listPersistedSessions: async () => ({ sessions: [{ id: 'first', unread: true }, { id: 'second' }, { id: 'third' }] }),
+    connections: async () => [{ id: 'talaria', label: 'Talaria' }],
     requestProfile: async (owner, method, params) => {
       assert.equal(owner, r);
       if (method === 'session.active_list') return { sessions: [
@@ -92,7 +93,8 @@ test('checks background work by runtime ID and keeps completed processes from lo
       return { processes: [{ status: params.session_id === 'runtime-a' ? 'running' : 'exited' }] };
     },
   });
-  const { rows } = await load();
+  const { rows, gatewayLabels } = await load();
+  assert.equal(gatewayLabels.get('talaria'), 'Talaria');
   assert.deepEqual(runtimeIds, ['runtime-a', 'runtime-b']);
   assert.deepEqual(Array.from(rows, row => row.status), ['Background task running', '', 'Needs input']);
 });
@@ -298,7 +300,7 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
       sdk: { AgentOrb, Tip, SessionStatusDot },
       atom: value => ({ get: () => value, set: next => { value = next; } }),
       useValue: atom => atom.get(),
-      useQuery: () => ({ data: { sources, rows: timeline(sources) } }),
+      useQuery: () => ({ data: { sources, rows: timeline(sources), gatewayLabels: new Map([['west', 'Talaria']]) } }),
     });
     plugin.register({ register: entry => registrations.push(entry), onEvent() {}, storage, runAction: id => actions.push(id) });
     return id => {
@@ -331,7 +333,9 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   assert.equal(find(render('dock'), node => node.props.children === 'Profiles 2/2').length, 0);
   const options = toggles(render('dock'));
   assert.equal(options.length, 2);
-  assert.equal(options[1].props['aria-label'], 'default · west');
+  assert.equal(options[1].props['aria-label'], 'default · Talaria');
+  assert.equal(find(render('dock'), node => node.props.children === 'No project · default · Talaria').length, 1);
+  assert.equal(find(render('dock'), node => node.props.children === 'Unavailable: default · Talaria').length, 1);
   const expand = node => Array.isArray(node) ? node.map(expand) : typeof node?.type === 'function'
     ? expand(node.type(node.props)) : node?.props ? { ...node, props: { ...node.props, children: expand(node.props.children) } } : node;
   const orbs = find(expand(render('dock')), node => node.type === AgentOrb);
@@ -340,7 +344,7 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   ]);
   const tips = find(expand(render('dock')), node => node.type === Tip && node.props.label.startsWith('default · '));
   assert.deepEqual(tips.map(tip => [tip.props.label, tip.props.children.type]), [
-    ['default · east', 'button'], ['default · west', 'button'], ['default · east', 'span'], ['default · west', 'span'],
+    ['default · east', 'button'], ['default · Talaria', 'button'], ['default · east', 'span'], ['default · Talaria', 'span'],
   ]);
   const nativeDots = view => find(expand(view), node => node.type === SessionStatusDot);
   assert.deepEqual(nativeDots(render('dock')).map(dot => dot.props.storedSessionId), ['east']);
@@ -381,7 +385,7 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   assert.equal(current('dock').length, 0);
   assert.equal(toggles(render('page'))[1].props['aria-pressed'], false);
   assert.equal(rows(render('page')), 1);
-  assert.equal(find(render('page'), node => node.props.children === 'Unavailable: default · west').length, 0);
+  assert.equal(find(render('page'), node => node.props.children === 'Unavailable: default · Talaria').length, 0);
   assert.equal(rows(mount()('dock')), 1);
   toggles(render('dock'))[0].props.onClick();
   assert.equal(rows(render('page')), 0);

@@ -14,7 +14,7 @@ const stamp = v => {
   const n = Number(v);
   return Number.isFinite(n) ? (n < 1e12 ? n * 1000 : n) : Date.parse(v) || 0;
 };
-const gateway = r => r.mode === 'local' ? 'Local' : r.connectionId || 'Local';
+const gateway = (r, labels) => labels?.get(r.connectionId) || (r.mode === 'local' ? 'Local' : r.connectionId || 'Local');
 const activityFor = s => Math.max(stamp(s.last_active), stamp(s.last_activity_at), stamp(s.started_at));
 const visibleSession = s => Boolean(s.id && !s.archived && !s.hidden && !s.is_internal_child && s.end_reason !== 'cron_suppressed');
 export function timeline(sources) {
@@ -64,7 +64,12 @@ async function loadCacheDeadlines(route, profile, stored, live) {
   }
   return result;
 }
-export async function load(previous = []) {
+export async function load(previous = [], previousLabels = new Map()) {
+  const labels = deadline(Promise.resolve().then(() => host.connections?.()), 2000)
+    .then(connections => Array.isArray(connections)
+      ? new Map(connections.filter(c => c?.id && typeof c.label === 'string' && c.label.trim()).map(c => [c.id, c.label.trim()]))
+      : previousLabels)
+    .catch(() => previousLabels);
   const routes = await host.profileRoutes();
   const history = new Map(previous.map(s => [routeKey(s.route), s.stored]));
   const sources = [];
@@ -93,23 +98,23 @@ export async function load(previous = []) {
       return { route, stored: stored.value ?? history.get(routeKey(route)), live: live.value, background, cacheDeadlines: await cache, stale: stored.status === 'rejected' };
     })));
   }
-  return { sources, rows: timeline(sources) };
+  return { sources, rows: timeline(sources), gatewayLabels: await labels };
 }
 const muted = { color: 'var(--ui-text-secondary)' };
-const profileLabel = route => `${route.profile} · ${gateway(route)}`;
-function ProfileIcon({ route, size, tooltip = false }) {
+const profileLabel = (route, labels) => `${route.profile} · ${gateway(route, labels)}`;
+function ProfileIcon({ route, size, tooltip }) {
   const { AgentOrb, profileColor, profileColorSoft } = sdk;
   const color = profileColor?.(route.profile) || 'var(--ui-accent)';
   const icon = jsx('span', {
     'aria-hidden': true,
     className: 'rail-profile-icon',
-    title: tooltip && !sdk.Tip ? profileLabel(route) : undefined,
+    title: tooltip && !sdk.Tip ? tooltip : undefined,
     style: { display: 'inline-grid', placeItems: 'center', width: size, height: size, flex: 'none', borderRadius: '50%', color, background: AgentOrb ? undefined : profileColorSoft?.(color, 22) || 'var(--ui-stroke-secondary)', fontSize: size <= 18 ? 10 : 12, fontWeight: 700 },
     children: AgentOrb
       ? jsx(AgentOrb, { profile: route.profile, connectionId: route.connectionId, size })
       : Array.from(route.profile)[0]?.toUpperCase() || '?',
   });
-  return tooltip && sdk.Tip ? jsx(sdk.Tip, { label: profileLabel(route), children: icon }) : icon;
+  return tooltip && sdk.Tip ? jsx(sdk.Tip, { label: tooltip, children: icon }) : icon;
 }
 const STATUS_COLORS = {
   'Needs input': 'var(--portal-status-attention, var(--ui-status-warning))',
@@ -205,7 +210,11 @@ function moveRailFocus(direction) {
   rows[next]?.focus();
 }
 function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusComposer }) {
-  const q = useQuery({ queryKey: KEY, queryFn: () => load(queryClient.getQueryData(KEY)?.sources), refetchInterval: 15000, retry: false });
+  const q = useQuery({ queryKey: KEY, queryFn: () => {
+    const previous = queryClient.getQueryData(KEY);
+    return load(previous?.sources, previous?.gatewayLabels);
+  }, refetchInterval: 15000, retry: false });
+  const gatewayLabels = q.data?.gatewayLabels;
   const focusedId = useValue(focus.id);
   const focusedOwner = useValue(focus.owner);
   const hidden = useValue(excluded);
@@ -223,7 +232,7 @@ function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusCo
     if (ids.has(id)) ambiguousIds.add(id);
     ids.add(id);
   }
-  const down = selected.filter(s => s.stale).map(s => `${s.route.profile} · ${gateway(s.route)}`);
+  const down = selected.filter(s => s.stale).map(s => profileLabel(s.route, gatewayLabels));
   return jsx('div', { style: { height: '100%', overflowY: 'auto' }, children: jsxs('section', { className: 'rail-feed', style: { width: '100%', maxWidth: '960px', marginInline: 'auto', boxSizing: 'border-box', padding: compact ? '8px 12px' : '16px 22px' }, children: [
     jsx('style', { children: STATUS_MOTION_CSS }),
     !compact && jsx('h1', { style: { fontSize: 20, fontWeight: 600, marginBottom: 12 }, children: 'Rail' }),
@@ -231,7 +240,7 @@ function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusCo
         const { route } = source;
         const key = routeKey(route);
         const pressed = included(source);
-        const label = profileLabel(route);
+        const label = profileLabel(route, gatewayLabels);
         const button = jsxs('button', {
           type: 'button', title: sdk.Tip ? undefined : label, 'aria-label': label, 'aria-pressed': pressed,
           style: { display: 'inline-grid', placeItems: 'center', position: 'relative', width: 34, height: 34, borderRadius: 8, border: `1px solid var(${pressed ? '--ui-accent' : '--ui-stroke-secondary'})`, cursor: 'pointer' },
@@ -266,10 +275,10 @@ function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusCo
       }, children: [
       jsxs('span', { style: { display: 'grid', gap: 3, minWidth: 0, overflowWrap: 'anywhere' }, children: [
         jsxs('span', { style: { display: 'flex', alignItems: 'flex-start', gap: 6 }, children: [
-          jsx(ProfileIcon, { route: row.route, size: 18, tooltip: true }),
+          jsx(ProfileIcon, { route: row.route, size: 18, tooltip: profileLabel(row.route, gatewayLabels) }),
           jsx('strong', { className: 'rail-row-text', children: row.title }),
         ] }),
-        jsx('span', { className: 'rail-row-text', style: muted, title: row.folder, children: `${row.project} · ${row.route.profile} · ${gateway(row.route)}` }),
+        jsx('span', { className: 'rail-row-text', style: muted, title: row.folder, children: `${row.project} · ${profileLabel(row.route, gatewayLabels)}` }),
         row.description && jsx('span', { className: 'rail-row-text', style: muted, children: row.description }),
       ] }),
       jsxs('span', { style: { ...muted, flexShrink: 0, fontSize: 12 }, children: [
