@@ -70,7 +70,7 @@ function ProfileIcon({ route, size, tooltip = false }) {
   return tooltip && sdk.Tip ? jsx(sdk.Tip, { label: profileLabel(route), children: icon }) : icon;
 }
 const STATUS_COLORS = {
-  'Needs input': 'var(--ui-warning, var(--ui-accent))',
+  'Needs input': 'var(--portal-status-attention, var(--ui-status-warning))',
   'Working': 'var(--ui-accent)',
   'Unread': 'var(--ui-success, var(--ui-accent))',
   'Idle': 'var(--ui-text-quaternary)',

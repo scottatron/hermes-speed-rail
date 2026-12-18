@@ -22,7 +22,7 @@ test('renders one Chats-style status dot with accessible text', () => {
   const element = (type, props) => ({ type, props });
   const { StateBadge } = loadPlugin({}, { jsx: element, jsxs: element, sdk: {} });
   for (const [status, unread, label, color] of [
-    ['Needs input', true, 'Needs input', 'var(--ui-warning, var(--ui-accent))'],
+    ['Needs input', true, 'Needs input', 'var(--portal-status-attention, var(--ui-status-warning))'],
     ['Working', true, 'Working', 'var(--ui-accent)'],
     ['', true, 'Unread', 'var(--ui-success, var(--ui-accent))'],
     ['Stale', false, 'Stale', 'transparent'],
