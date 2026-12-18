@@ -100,9 +100,7 @@ function Rail({ compact = false, excluded, saveExcluded }) {
       jsxs('div', { children: [!compact && jsx('h1', { style: { fontSize: 20, fontWeight: 600 }, children: 'Rail' }), jsx('p', { style: muted, children: compact ? 'Newest first' : 'Session activity · newest first' })] }),
       jsx('button', { type: 'button', disabled: q.isFetching, onClick: () => q.refetch(), children: q.isFetching ? 'Refreshing…' : 'Refresh' }),
     ] }),
-    (profiles.length > 0 || hidden.length > 0) && jsxs('div', { role: 'group', 'aria-label': 'Filter by profile', style: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 12 }, children: [
-      jsx('span', { style: { ...muted, fontSize: 12 }, children: `Profiles ${selected.length}/${profiles.length}` }),
-      ...profiles.map(source => {
+    profiles.length > 0 && jsx('div', { role: 'group', 'aria-label': 'Filter by profile', style: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 12 }, children: profiles.map(source => {
         const { route } = source;
         const key = routeKey(route);
         const pressed = included(source);
@@ -119,9 +117,7 @@ function Rail({ compact = false, excluded, saveExcluded }) {
             pressed && jsx('span', { 'aria-hidden': true, style: { position: 'absolute', right: -2, bottom: -2, borderRadius: '50%', width: 13, height: 13, fontSize: 9, lineHeight: '13px', textAlign: 'center', background: 'var(--ui-bg, Canvas)', color: 'var(--ui-accent)', boxShadow: '0 0 0 1px var(--ui-accent)' }, children: '✓' }),
           ],
         }, key);
-      }),
-      hidden.length > 0 && jsx('button', { type: 'button', onClick: () => saveExcluded([]), children: 'Include all' }),
-    ] }),
+    }) }),
     q.isError && jsx('p', { role: 'status', style: muted, children: q.data ? 'Refresh failed; showing the previous snapshot.' : 'Could not load gateway connections.' }),
     down.length > 0 && jsx('p', { role: 'status', style: muted, children: `Unavailable: ${down.join(', ')}` }),
     !rows.length && !q.isPending && !q.isError && jsx('p', { style: muted, children: profiles.length && !selected.length ? 'Select a profile to see its sessions.' : 'No recent sessions available.' }),

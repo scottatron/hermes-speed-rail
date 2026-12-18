@@ -146,6 +146,7 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   const rows = view => find(view, node => node.type === 'li').length;
   const render = mount();
   assert.equal(rows(render('dock')), 2);
+  assert.equal(find(render('dock'), node => node.props.children === 'Profiles 2/2').length, 0);
   const options = toggles(render('dock'));
   assert.equal(options.length, 2);
   assert.equal(options[1].props['aria-label'], 'default · west');
@@ -162,6 +163,7 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   assert.equal(rows(mount()('dock')), 1);
   toggles(render('dock'))[0].props.onClick();
   assert.equal(rows(render('page')), 0);
-  find(render('page'), node => node.props.children === 'Include all')[0].props.onClick();
+  assert.equal(find(render('page'), node => node.props.children === 'Include all').length, 0);
+  for (const toggle of toggles(render('page'))) toggle.props.onClick();
   assert.equal(rows(render('dock')), 2);
 });
