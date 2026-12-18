@@ -128,6 +128,27 @@ const workingMark = ':is([data-rail-working], [class~="bg-(--ui-accent)"][role="
 const jobMark = ':is([data-rail-background], [class~="border-(--ui-text-tertiary)"][role="status"])';
 const subagentMark = '[class~="border-dashed"][class~="border-(--ui-accent)"][role="status"]';
 const readMark = ':is([data-rail-read], [class~="size-1"][aria-hidden="true"])';
+// Use the image from the running Desktop, including Vite's asset hash.
+let cardTexture;
+function chatsCardTexture() {
+  if (cardTexture) return cardTexture;
+  const find = rules => {
+    for (const rule of rules) {
+      if (rule.selectorText?.includes('agent-heading') && rule.selectorText.includes('::before')) {
+        const image = rule.style?.background?.match(/url\(["']?([^"')]+)["']?\)/)?.[1];
+        if (image) return image;
+      }
+      const nested = rule.cssRules && find(rule.cssRules);
+      if (nested) return nested;
+    }
+  };
+  for (const sheet of globalThis.document?.styleSheets || []) {
+    try {
+      const image = find(sheet.cssRules);
+      if (image) return cardTexture = `url(${JSON.stringify(new URL(image, sheet.href || document.baseURI).href)})`;
+    } catch { /* Desktop may include stylesheets that CSSOM cannot read. */ }
+  }
+}
 const STATUS_MOTION_CSS = `
 @keyframes rail-status-orbit { to { rotate: 1turn; } }
 .rail-feed { font-family: var(--portal-font-body, inherit); }
@@ -135,19 +156,37 @@ const STATUS_MOTION_CSS = `
 .rail-session-title { font-size: var(--portal-type-ui-size, 0.875rem); transform: translate(1px, -1px); }
 .rail-session-row, .rail-session-list { border-radius: calc(var(--portal-sidebar-row-radius, var(--portal-radius-control, 6px)) + 5px); }
 .rail-session-row { isolation: isolate; }
-.rail-session-row:is(:focus-visible, [aria-current="true"])::before {
+.rail-session-row:focus-visible {
+  --rail-card-fill: var(--portal-sidebar-agent-fill-open, var(--portal-sidebar-row-selected, color-mix(in srgb, var(--ui-accent) 22%, transparent)));
+  --rail-card-rule: color-mix(in srgb, var(--portal-sidebar-agent-rule-open, transparent), var(--ui-accent) 40%);
+}
+.rail-session-row[aria-current="true"]:not(:focus-visible) {
+  --rail-card-fill: var(--portal-sidebar-agent-fill, color-mix(in srgb, var(--ui-accent) 10%, transparent));
+  --rail-card-rule: var(--portal-sidebar-agent-rule, transparent);
+}
+.rail-session-row:is(:focus-visible, [aria-current="true"]) {
+  --rail-card-ground: linear-gradient(var(--rail-card-fill), var(--rail-card-fill)), var(--portal-sidebar-background, var(--ui-bg, Canvas));
+  color: var(--portal-sidebar-row-selected-ink, inherit);
+}
+.rail-session-row:is(:focus-visible, [aria-current="true"])::before,
+.rail-session-row:is(:focus-visible, [aria-current="true"])::after {
   content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
-  background: var(--portal-sidebar-row-selected, color-mix(in srgb, var(--ui-accent) 22%, transparent));
-  --rail-selection-shadow: var(--portal-sidebar-row-selected-shadow, inset 0 0 0 1px color-mix(in srgb, var(--ui-accent) 60%, transparent));
-  box-shadow: var(--rail-selection-shadow);
 }
-.rail-session-row:focus-visible::before {
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ui-accent) 52%, transparent), var(--rail-selection-shadow);
+.rail-session-row:is(:focus-visible, [aria-current="true"])::before {
+  background: var(--rail-card-ground);
+  box-shadow: var(--portal-sidebar-agent-shadow, none);
+  outline: 1px solid var(--rail-card-rule);
+  outline-offset: -1px;
 }
-.rail-session-row:is(:focus-visible, [aria-current="true"]) { color: var(--portal-sidebar-row-selected-ink, inherit); }
+.rail-session-row:is(:focus-visible, [aria-current="true"])::after {
+  inset: 1px;
+  background: var(--rail-card-texture, none) center / cover no-repeat, var(--rail-card-ground);
+  background-blend-mode: color-dodge, normal, normal;
+  opacity: var(--portal-sidebar-agent-texture-opacity, 0.05);
+}
 .rail-session-row:focus-visible { outline: 2px solid transparent; outline-offset: -2px; }
-.rail-session-row[aria-current="true"]:not(:focus-visible)::before { opacity: 0.65; filter: saturate(0.55); }
-.rail-session-list:has(.rail-session-row:focus-visible) .rail-session-row[aria-current="true"]:not(:focus-visible)::before { opacity: 0; }
+.rail-session-list:has(.rail-session-row:focus-visible) .rail-session-row[aria-current="true"]:not(:focus-visible)::before,
+.rail-session-list:has(.rail-session-row:focus-visible) .rail-session-row[aria-current="true"]:not(:focus-visible)::after { visibility: hidden; }
 .rail-session-list:focus-visible { outline: 1px solid var(--portal-focus-ring-color, var(--ui-accent)); outline-offset: -1px; }
 @media (forced-colors: active) {
   .rail-session-row:focus-visible { outline-color: Highlight; }
@@ -315,7 +354,7 @@ function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusCo
     ids.add(id);
   }
   const down = selected.filter(s => s.stale).map(s => profileLabel(s.route, gatewayLabels));
-  return jsx('div', { style: { height: '100%', overflowY: 'auto' }, children: jsxs('section', { className: 'rail-feed', style: { width: '100%', maxWidth: '960px', marginInline: 'auto', boxSizing: 'border-box', padding: compact ? '8px 12px' : '16px 22px' }, children: [
+  return jsx('div', { style: { height: '100%', overflowY: 'auto' }, children: jsxs('section', { className: 'rail-feed', style: { '--rail-card-texture': chatsCardTexture(), width: '100%', maxWidth: '960px', marginInline: 'auto', boxSizing: 'border-box', padding: compact ? '8px 12px' : '16px 22px' }, children: [
     jsx('style', { children: STATUS_MOTION_CSS }),
     !compact && jsx('h1', { style: { fontSize: 20, fontWeight: 600, marginBottom: 12 }, children: 'Rail' }),
     profiles.length > 0 && jsx('div', { role: 'group', 'aria-label': 'Filter by profile', style: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 12 }, children: profiles.map(source => {

@@ -12,11 +12,22 @@ const source = readFileSync(filename, 'utf8')
   .replace(/^export default /m, 'const plugin = ');
 const areas = { ROUTES_AREA: Symbol('routes'), SIDEBAR_NAV_AREA: Symbol('sidebar'), PALETTE_AREA: Symbol('palette'), KEYBINDS_AREA: Symbol('keybinds') };
 const loadPlugin = (host = {}, globals = {}) => runInNewContext(
-  `${source}\n;({ timeline, load, plugin, StateBadge });`,
+  `${source}\n;({ timeline, load, plugin, StateBadge, chatsCardTexture });`,
   { host, setTimeout, clearTimeout, ...areas, ...globals }, { filename },
 );
 const route = (connectionId, profile = 'default') => ({ mode: 'remote', connectionId, profile });
 const session = (id, activity) => ({ id, last_active: activity });
+
+test('Rail resolves the Chats card texture relative to its owning stylesheet', () => {
+  const { chatsCardTexture } = loadPlugin({}, { URL, document: { styleSheets: [
+    { get cssRules() { throw Error('Stylesheet is not readable'); } },
+    { href: 'https://desktop.example/assets/app.css', cssRules: [{ cssRules: [{
+      selectorText: '.portal-sidebar [data-slot="agent-heading"]::before',
+      style: { background: 'url("./sidebar-agent-crt-abc.avif") center / cover no-repeat, var(--portal-agent-card-ground)' },
+    }] }] },
+  ] } });
+  assert.equal(chatsCardTexture(), 'url("https://desktop.example/assets/sidebar-agent-crt-abc.avif")');
+});
 
 test('renders one Chats-style status dot with accessible text', () => {
   const element = (type, props) => ({ type, props });
@@ -505,10 +516,10 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   assert.match(spinnerCss, /\.rail-session-title[^}]*font-size: var\(--portal-type-ui-size, 0\.875rem\)/);
   assert.match(spinnerCss, /\.rail-session-title[^}]*transform: translate\(1px, -1px\)/);
   assert.match(spinnerCss, /\.rail-session-row[^}]*border-radius: calc\(var\(--portal-sidebar-row-radius[^;]* \+ 5px\)/);
-  assert.match(spinnerCss, /\.rail-session-row:is\(:focus-visible, \[aria-current="true"\]\)::before[^}]*--portal-sidebar-row-selected\b[^}]*--portal-sidebar-row-selected-shadow/s);
-  assert.match(spinnerCss, /\.rail-session-row:focus-visible::before[^}]*box-shadow: inset 0 0 0 2px[^}]*--rail-selection-shadow/);
-  assert.match(spinnerCss, /\.rail-session-row\[aria-current="true"\]:not\(:focus-visible\)::before[^}]*opacity: 0\.65;[^}]*filter: saturate\(0\.55\);/);
-  assert.match(spinnerCss, /\.rail-session-list:has\(\.rail-session-row:focus-visible\) \.rail-session-row\[aria-current="true"\]:not\(:focus-visible\)::before[^}]*opacity: 0;/);
+  assert.match(spinnerCss, /\.rail-session-row:focus-visible[^}]*--portal-sidebar-agent-fill-open/);
+  assert.match(spinnerCss, /\.rail-session-row\[aria-current="true"\]:not\(:focus-visible\)[^}]*--portal-sidebar-agent-fill,/);
+  assert.match(spinnerCss, /background-blend-mode: color-dodge, normal, normal/);
+  assert.match(spinnerCss, /\.rail-session-list:has\(\.rail-session-row:focus-visible\) \.rail-session-row\[aria-current="true"\]:not\(:focus-visible\)[^}]*visibility: hidden;/);
   for (const marker of ['data-rail-working', 'data-rail-background', 'border-dashed', '.rail-run-orbit', 'prefers-reduced-motion', 'data-rail-read', 'grayscale(1)', '[class~="size-1"]']) {
     assert.ok(spinnerCss.includes(marker), marker);
   }
