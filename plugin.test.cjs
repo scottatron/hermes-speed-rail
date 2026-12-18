@@ -353,7 +353,7 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   assert.match(spinnerCss, /\.rail-feed[^}]*font-family: var\(--portal-font-body/);
   assert.match(spinnerCss, /\.rail-session-row[^}]*border-radius: calc\(var\(--portal-sidebar-row-radius[^;]* \+ 5px\)/);
   assert.match(spinnerCss, /\.rail-session-row:is\(:focus-visible, \[aria-current="true"\]\)::before[^}]*--portal-sidebar-row-selected\b[^}]*--portal-sidebar-row-selected-shadow/s);
-  assert.match(spinnerCss, /\.rail-session-row\[aria-current="true"\]:not\(:focus-visible\)::before[^}]*opacity: 0\.65;/);
+  assert.match(spinnerCss, /\.rail-session-row\[aria-current="true"\]:not\(:focus-visible\)::before[^}]*opacity: 0\.65;[^}]*filter: saturate\(0\.8\);/);
   assert.match(spinnerCss, /\.rail-session-list:has\(\.rail-session-row:focus-visible\) \.rail-session-row\[aria-current="true"\]:not\(:focus-visible\)::before[^}]*opacity: 0;/);
   for (const marker of ['data-rail-working', 'data-rail-background', 'border-dashed', '.rail-run-orbit', 'prefers-reduced-motion', 'data-rail-read', 'grayscale(1)', '[class~="size-1"]']) {
     assert.ok(spinnerCss.includes(marker), marker);
