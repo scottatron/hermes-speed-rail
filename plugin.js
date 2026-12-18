@@ -248,7 +248,7 @@ function Rail({ compact = false, excluded, saveExcluded, focus, listRef, focusCo
         const label = profileLabel(route, gatewayLabels);
         const button = jsxs('button', {
           type: 'button', title: sdk.Tip ? undefined : label, 'aria-label': label, 'aria-pressed': pressed,
-          style: { display: 'inline-grid', placeItems: 'center', position: 'relative', width: 34, height: 34, borderRadius: 8, border: `1px solid ${pressed ? 'transparent' : 'var(--ui-stroke-secondary)'}`, cursor: 'pointer' },
+          style: { display: 'inline-grid', placeItems: 'center', position: 'relative', width: 34, height: 34, borderRadius: 8, border: '1px solid transparent', cursor: 'pointer' },
           onClick: () => {
             const current = excluded.get();
             saveExcluded(current.includes(key) ? current.filter(id => id !== key) : [...current, key]);

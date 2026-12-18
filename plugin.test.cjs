@@ -396,6 +396,7 @@ test('profile icon buttons filter both Rail views and preserve the selection on 
   options[1].props.onClick();
   assert.equal(current('dock').length, 0);
   assert.equal(toggles(render('page'))[1].props['aria-pressed'], false);
+  assert.equal(toggles(render('page'))[1].props.style.border, '1px solid transparent');
   assert.equal(rows(render('page')), 1);
   assert.equal(find(render('page'), node => node.props.children === 'Unavailable: default · Talaria').length, 0);
   assert.equal(rows(mount()('dock')), 1);
