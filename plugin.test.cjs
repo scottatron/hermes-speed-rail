@@ -97,6 +97,15 @@ test('checks background work by runtime ID and keeps completed processes from lo
   assert.deepEqual(Array.from(rows, row => row.status), ['Background task running', '', 'Needs input']);
 });
 
+test('omits suppressed cron runs without hiding completed cron responses', () => {
+  const { timeline } = loadPlugin();
+  const rows = timeline([{ route: route('talaria', 'julio'), stored: [
+    { id: 'suppressed', source: 'cron', end_reason: 'cron_suppressed', message_count: 0 },
+    { id: 'response', source: 'cron', message_count: 2 },
+  ] }]);
+  assert.deepEqual(Array.from(rows, row => row.id), ['response']);
+});
+
 test('keeps the same session ID distinct across gateways', () => {
   const { timeline } = loadPlugin();
   const rows = timeline([

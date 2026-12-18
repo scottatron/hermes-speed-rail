@@ -15,12 +15,13 @@ const stamp = v => {
 };
 const gateway = r => r.mode === 'local' ? 'Local' : r.connectionId || 'Local';
 const activityFor = s => Math.max(stamp(s.last_active), stamp(s.last_activity_at), stamp(s.started_at));
+const visibleSession = s => Boolean(s.id && !s.archived && !s.hidden && !s.is_internal_child && s.end_reason !== 'cron_suppressed');
 export function timeline(sources) {
   const rows = new Map();
   for (const { route, stored, live, stale, background, cacheDeadlines } of sources) {
     const active = new Map((live || []).map(s => [s.session_key || s.id, s.status]));
     for (const s of stored || []) {
-      if (!s.id || s.archived || s.hidden || s.is_internal_child) continue;
+      if (!visibleSession(s)) continue;
       const key = JSON.stringify([route.connectionId || 'local', route.profile, s.id]);
       const activity = activityFor(s);
       const state = active.get(s.id);
@@ -44,7 +45,7 @@ function deadline(promise, ms) {
 async function loadCacheDeadlines(route, profile, stored, live) {
   const result = new Map();
   const runtimeIds = new Map((live || []).map(s => [s.session_key || s.id, s.id]));
-  const recent = (stored || []).filter(s => s.id && !s.archived && !s.hidden && !s.is_internal_child)
+  const recent = (stored || []).filter(visibleSession)
     .sort((a, b) => activityFor(b) - activityFor(a)).slice(0, CACHE_PROBE_LIMIT);
   const until = Date.now() + 2000;
   for (let i = 0; i < recent.length && Date.now() < until; i += 4) {
@@ -76,7 +77,7 @@ export async function load(previous = []) {
       ]);
       const cache = loadCacheDeadlines(route, profile, stored.value, live.value);
       const background = new Set();
-      const visible = new Set(stored.value?.filter(s => !s.archived && !s.hidden && !s.is_internal_child).map(s => s.id));
+      const visible = new Set(stored.value?.filter(visibleSession).map(s => s.id));
       const candidates = (live.value || []).filter(s => s.status === 'idle' && s.id && visible.has(s.session_key || s.id));
       // A turn can be idle while a detached shell process is still running.
       // Use the owning route and runtime ID, with a shared time budget per route.
