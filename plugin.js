@@ -137,7 +137,11 @@ const STATUS_MOTION_CSS = `
 .rail-session-row:is(:focus-visible, [aria-current="true"])::before {
   content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
   background: var(--portal-sidebar-row-selected, color-mix(in srgb, var(--ui-accent) 22%, transparent));
-  box-shadow: var(--portal-sidebar-row-selected-shadow, inset 0 0 0 1px color-mix(in srgb, var(--ui-accent) 60%, transparent));
+  --rail-selection-shadow: var(--portal-sidebar-row-selected-shadow, inset 0 0 0 1px color-mix(in srgb, var(--ui-accent) 60%, transparent));
+  box-shadow: var(--rail-selection-shadow);
+}
+.rail-session-row:focus-visible::before {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ui-accent) 52%, transparent), var(--rail-selection-shadow);
 }
 .rail-session-row:is(:focus-visible, [aria-current="true"]) { color: var(--portal-sidebar-row-selected-ink, inherit); }
 .rail-session-row:focus-visible { outline: 2px solid transparent; outline-offset: -2px; }
