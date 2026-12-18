@@ -96,10 +96,7 @@ function Rail({ compact = false, excluded, saveExcluded }) {
   const rows = (q.data?.rows || []).filter(included);
   const down = selected.filter(s => s.stale).map(s => `${s.route.profile} · ${gateway(s.route)}`);
   return jsx('div', { style: { height: '100%', overflowY: 'auto' }, children: jsxs('section', { style: { width: '100%', maxWidth: '960px', marginInline: 'auto', boxSizing: 'border-box', padding: compact ? '8px 12px' : '16px 22px' }, children: [
-    jsxs('header', { style: { marginBottom: 12 }, children: [
-      !compact && jsx('h1', { style: { fontSize: 20, fontWeight: 600 }, children: 'Rail' }),
-      jsx('p', { style: muted, children: compact ? 'Newest first' : 'Session activity · newest first' }),
-    ] }),
+    !compact && jsx('h1', { style: { fontSize: 20, fontWeight: 600, marginBottom: 12 }, children: 'Rail' }),
     profiles.length > 0 && jsx('div', { role: 'group', 'aria-label': 'Filter by profile', style: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 12 }, children: profiles.map(source => {
         const { route } = source;
         const key = routeKey(route);
