@@ -55,17 +55,19 @@ export async function load(previous = []) {
   return { sources, rows: timeline(sources) };
 }
 const muted = { color: 'var(--ui-text-secondary)' };
-function ProfileIcon({ route, size }) {
+const profileLabel = route => `${route.profile} · ${gateway(route)}`;
+function ProfileIcon({ route, size, tooltip = false }) {
   const { AgentOrb, profileColor, profileColorSoft } = sdk;
   const color = profileColor?.(route.profile) || 'var(--ui-accent)';
-  return jsx('span', {
+  const icon = jsx('span', {
     'aria-hidden': true,
-    title: `${route.profile} · ${gateway(route)}`,
+    title: tooltip && !sdk.Tip ? profileLabel(route) : undefined,
     style: { display: 'inline-grid', placeItems: 'center', width: size, height: size, flex: 'none', borderRadius: '50%', color, background: AgentOrb ? undefined : profileColorSoft?.(color, 22) || 'var(--ui-stroke-secondary)', fontSize: size <= 18 ? 10 : 12, fontWeight: 700 },
     children: AgentOrb
       ? jsx(AgentOrb, { profile: route.profile, connectionId: route.connectionId, size })
       : Array.from(route.profile)[0]?.toUpperCase() || '?',
   });
+  return tooltip && sdk.Tip ? jsx(sdk.Tip, { label: profileLabel(route), children: icon }) : icon;
 }
 const STATE_BADGES = {
   'Working': { icon: '▶', color: 'var(--ui-success, var(--ui-accent))' },
@@ -102,9 +104,9 @@ function Rail({ compact = false, excluded, saveExcluded }) {
         const { route } = source;
         const key = routeKey(route);
         const pressed = included(source);
-        const label = `${route.profile} · ${gateway(route)}`;
-        return jsxs('button', {
-          type: 'button', title: label, 'aria-label': label, 'aria-pressed': pressed,
+        const label = profileLabel(route);
+        const button = jsxs('button', {
+          type: 'button', title: sdk.Tip ? undefined : label, 'aria-label': label, 'aria-pressed': pressed,
           style: { display: 'inline-grid', placeItems: 'center', position: 'relative', width: 34, height: 34, borderRadius: 8, border: `1px solid var(${pressed ? '--ui-accent' : '--ui-stroke-secondary'})`, cursor: 'pointer' },
           onClick: () => {
             const current = excluded.get();
@@ -115,13 +117,14 @@ function Rail({ compact = false, excluded, saveExcluded }) {
             pressed && jsx('span', { 'aria-hidden': true, style: { position: 'absolute', right: -2, bottom: -2, borderRadius: '50%', width: 13, height: 13, fontSize: 9, lineHeight: '13px', textAlign: 'center', background: 'var(--ui-bg, Canvas)', color: 'var(--ui-accent)', boxShadow: '0 0 0 1px var(--ui-accent)' }, children: '✓' }),
           ],
         }, key);
+        return sdk.Tip ? jsx(sdk.Tip, { label, children: button }, key) : button;
     }) }),
     q.isError && jsx('p', { role: 'status', style: muted, children: q.data ? 'Refresh failed; showing the previous snapshot.' : 'Could not load gateway connections.' }),
     down.length > 0 && jsx('p', { role: 'status', style: muted, children: `Unavailable: ${down.join(', ')}` }),
     !rows.length && !q.isPending && !q.isError && jsx('p', { style: muted, children: profiles.length && !selected.length ? 'Select a profile to see its sessions.' : 'No recent sessions available.' }),
     jsx('ul', { 'aria-label': 'Recent sessions', style: { listStyle: 'none', padding: 0, margin: 0 }, children: rows.map(row => jsx('li', { children: jsxs('button', { type: 'button', style: compact ? { ...rowStyle, flexDirection: 'column', gap: 4 } : rowStyle, onClick: () => open(row), children: [
       jsxs('span', { style: { display: 'grid', gap: 3, minWidth: 0, overflowWrap: 'anywhere' }, children: [
-        jsxs('span', { style: { display: 'flex', alignItems: 'flex-start', gap: 6 }, children: [jsx(ProfileIcon, { route: row.route, size: 18 }), jsx('strong', { children: row.title })] }),
+        jsxs('span', { style: { display: 'flex', alignItems: 'flex-start', gap: 6 }, children: [jsx(ProfileIcon, { route: row.route, size: 18, tooltip: true }), jsx('strong', { children: row.title })] }),
         jsx('span', { style: muted, title: row.folder, children: `${row.project} · ${row.route.profile} · ${gateway(row.route)}` }),
         row.description && jsx('span', { style: muted, children: row.description }),
       ] }),
