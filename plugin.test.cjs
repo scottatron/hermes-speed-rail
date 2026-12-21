@@ -12,7 +12,7 @@ const source = readFileSync(filename, 'utf8')
   .replace(/^export default /m, 'const plugin = ');
 const areas = { ROUTES_AREA: Symbol('routes'), SIDEBAR_NAV_AREA: Symbol('sidebar'), PALETTE_AREA: Symbol('palette'), KEYBINDS_AREA: Symbol('keybinds') };
 const loadPlugin = (host = {}, globals = {}) => runInNewContext(
-  `${source}\n;({ timeline, load, plugin, StateBadge, chatsCardTexture });`,
+  `${source}\n;({ timeline, load, plugin, StateBadge, chatsCardTexture, STATUS_MOTION_CSS });`,
   { host, setTimeout, clearTimeout, ...areas, ...globals }, { filename },
 );
 const route = (connectionId, profile = 'default') => ({ mode: 'remote', connectionId, profile });
@@ -27,6 +27,12 @@ test('Rail resolves the Chats card texture relative to its owning stylesheet', (
     }] }] },
   ] } });
   assert.equal(chatsCardTexture(), 'url("https://desktop.example/assets/sidebar-agent-crt-abc.avif")');
+});
+
+test('Rail layers the native card gradient directly beneath the texture', () => {
+  const { STATUS_MOTION_CSS } = loadPlugin();
+  assert.match(STATUS_MOTION_CSS, /--rail-card-ground:\s*var\(--rail-card-fill\),/);
+  assert.match(STATUS_MOTION_CSS, /background: var\(--rail-card-texture, none\) center \/ cover no-repeat, var\(--rail-card-ground\)/);
 });
 
 test('renders one Chats-style status dot with accessible text', () => {

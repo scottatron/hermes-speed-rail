@@ -163,15 +163,18 @@ const STATUS_MOTION_CSS = `
 .rail-session-row, .rail-session-list { border-radius: calc(var(--portal-sidebar-row-radius, var(--portal-radius-control, 6px)) + 5px); }
 .rail-session-row { isolation: isolate; }
 .rail-session-row:focus-visible {
-  --rail-card-fill: var(--portal-sidebar-agent-fill-open, var(--portal-sidebar-row-selected, color-mix(in srgb, var(--ui-accent) 22%, transparent)));
+  --rail-card-tint: var(--portal-sidebar-row-selected, color-mix(in srgb, var(--ui-accent, currentColor) 22%, transparent));
+  --rail-card-fill: var(--portal-sidebar-agent-fill-open, linear-gradient(var(--rail-card-tint), var(--rail-card-tint)));
   --rail-card-rule: color-mix(in srgb, var(--portal-sidebar-agent-rule-open, transparent), var(--ui-accent) 40%);
 }
 .rail-session-row[aria-current="true"]:not(:focus-visible) {
-  --rail-card-fill: var(--portal-sidebar-agent-fill, color-mix(in srgb, var(--ui-accent) 10%, transparent));
+  --rail-card-tint: color-mix(in srgb, var(--ui-accent, currentColor) 10%, transparent);
+  --rail-card-fill: var(--portal-sidebar-agent-fill, linear-gradient(var(--rail-card-tint), var(--rail-card-tint)));
   --rail-card-rule: var(--portal-sidebar-agent-rule, transparent);
 }
 .rail-session-row:is(:focus-visible, [aria-current="true"]) {
-  --rail-card-ground: linear-gradient(var(--rail-card-fill), var(--rail-card-fill)), var(--portal-sidebar-background, var(--ui-bg, Canvas));
+  /* Desktop's native card fills are already gradients. */
+  --rail-card-ground: var(--rail-card-fill), var(--portal-sidebar-background, var(--ui-bg, Canvas));
   color: var(--portal-sidebar-row-selected-ink, inherit);
 }
 .rail-session-row:is(:focus-visible, [aria-current="true"])::before,
